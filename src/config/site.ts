@@ -13,7 +13,7 @@ const INSTAGRAM_HANDLE = 'detailing_s.m';
 /** Номер для WhatsApp (зазвичай той самий) */
 const WHATSAPP_E164 = PHONE_E164;
 
-const SITE_URL = 'https://detailing-sv.com.ua';
+const SITE_URL = 'https://sm-detailing.com.ua';
 
 /** "+380973624845" → "380973624845" (для wa.me потрібні лише цифри) */
 const digitsOnly = (value: string) => value.replace(/\D/g, '');
@@ -96,7 +96,7 @@ export const messengers: Contact[] = [
 export const brand = {
   name: 'Detailing SM',
   short: 'SM',
-  tagline: 'Студія преміум детейлінгу',
+  tagline: 'Детейлінг на лівому березі Дніпра',
   city: 'Дніпро',
   url: SITE_URL,
   /** Рік заснування — для «© 2019–2026» */
