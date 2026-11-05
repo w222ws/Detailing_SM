@@ -14,6 +14,10 @@
       name="description"
       content="Детейлінг SM — студія преміум детейлінгу у Дніпрі: керамічне покриття, антигравійна плівка PPF, полірування кузова, хімчистка салону. Запис за телефоном +38 (097) 362-48-45."
     />
+    <meta
+      name="keywords"
+      content="детейлінг Дніпро, детейлинг Днепр, керамічне покриття Дніпро, керамика на авто Днепр, антигравійна плівка Дніпро, антигравийная пленка Днепр, PPF Дніпро, PPF Днепр, полірування кузова Дніпро, полировка кузова Днепр, хімчистка салону Дніпро, химчистка салона Днепр, оклейка авто плівкою Дніпро, детейлінг студія Дніпро"
+    />
     <meta name="author" content="Детейлінг SM" />
     <meta
       name="robots"
@@ -21,6 +25,7 @@
     />
     <link rel="canonical" href="https://sm-detailing.com.ua/" />
     <link rel="alternate" hreflang="uk" href="https://sm-detailing.com.ua/" />
+    <link rel="alternate" hreflang="ru" href="https://sm-detailing.com.ua/" />
     <link
       rel="alternate"
       hreflang="x-default"
@@ -45,6 +50,7 @@
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Детейлінг SM" />
     <meta property="og:locale" content="uk_UA" />
+    <meta property="og:locale:alternate" content="ru_UA" />
     <meta property="og:url" content="https://sm-detailing.com.ua/" />
     <meta
       property="og:title"
@@ -60,7 +66,7 @@
     <meta property="og:image:type" content="image/jpeg" />
     <meta
       property="og:image:alt"
-      content="Детейлінг SM — детейлінгу на лівому березі Дніпра"
+      content="Детейлінг SM — студія детейлінгу на лівому березі Дніпра"
     />
 
     <meta name="twitter:card" content="summary_large_image" />
@@ -182,7 +188,12 @@
             "@type": "Organization",
             "@id": "https://sm-detailing.com.ua/#org",
             "name": "Детейлінг SM",
-            "alternateName": "Detailing SM",
+            "alternateName": [
+              "Detailing SM",
+              "SM Detailing",
+              "Детейлинг SM",
+              "Детейлинг СМ"
+            ],
             "url": "https://sm-detailing.com.ua/",
             "logo": "https://sm-detailing.com.ua/logo.png",
             "image": "https://sm-detailing.com.ua/og.jpg",
@@ -198,14 +209,16 @@
             "@id": "https://sm-detailing.com.ua/#website",
             "url": "https://sm-detailing.com.ua/",
             "name": "Детейлінг SM",
-            "inLanguage": "uk-UA",
+            "inLanguage": ["uk-UA", "ru-UA"],
             "publisher": { "@id": "https://sm-detailing.com.ua/#org" }
           },
           {
             "@type": "AutoRepair",
             "@id": "https://sm-detailing.com.ua/#studio-bykova",
             "name": "Детейлінг SM — студія на Петра Бикова",
-            "description": "Керамічне покриття, антигравійна плівка PPF, полірування кузова, хімчистка салону.",
+            "alternateName": "Детейлинг SM — студия на Петра Быкова",
+            "description": "Керамічне покриття, антигравійна плівка PPF, полірування кузова, хімчистка салону у Дніпрі. Керамическое покрытие, антигравийная плёнка PPF, полировка кузова, химчистка салона в Днепре.",
+            "keywords": "детейлінг Дніпро, детейлинг Днепр, керамічне покриття, керамическое покрытие, антигравійна плівка PPF, антигравийная плёнка PPF, полірування кузова, полировка кузова, хімчистка салону, химчистка салона",
             "url": "https://sm-detailing.com.ua/#contacts",
             "image": "https://sm-detailing.com.ua/og.jpg",
             "telephone": "+380973624845",
@@ -237,7 +250,11 @@
                 "closes": "19:00"
               }
             ],
-            "areaServed": { "@type": "City", "name": "Дніпро" },
+            "areaServed": {
+              "@type": "City",
+              "name": "Дніпро",
+              "alternateName": ["Днепр", "Dnipro"]
+            },
             "hasOfferCatalog": {
               "@type": "OfferCatalog",
               "name": "Послуги детейлінгу",
@@ -246,28 +263,32 @@
                   "@type": "Offer",
                   "itemOffered": {
                     "@type": "Service",
-                    "name": "Керамічне покриття кузова"
+                    "name": "Керамічне покриття кузова",
+                    "alternateName": "Керамическое покрытие кузова"
                   }
                 },
                 {
                   "@type": "Offer",
                   "itemOffered": {
                     "@type": "Service",
-                    "name": "Антигравійна плівка PPF"
+                    "name": "Антигравійна плівка PPF",
+                    "alternateName": "Антигравийная плёнка PPF"
                   }
                 },
                 {
                   "@type": "Offer",
                   "itemOffered": {
                     "@type": "Service",
-                    "name": "Полірування кузова"
+                    "name": "Полірування кузова",
+                    "alternateName": "Полировка кузова"
                   }
                 },
                 {
                   "@type": "Offer",
                   "itemOffered": {
                     "@type": "Service",
-                    "name": "Хімчистка салону"
+                    "name": "Хімчистка салону",
+                    "alternateName": "Химчистка салона"
                   }
                 }
               ]
@@ -349,13 +370,13 @@
   </head>
   <body>
     <noscript>
-      <h1>Детейлінг SM — преміум детейлінг у Дніпрі</h1>
-      <p>
-        Керамічне покриття, антигравійна плівка PPF, полірування кузова,
-        хімчистка салону. Студія у Дніпрі, вул. Петра Бикова, 16. Запис:
-        <a href="tel:+380973624845">+38 (097) 362-48-45</a>.
+      <p style="margin: 0; padding: 8px 12px; font: 14px/1.4 system-ui">
+        Детейлінг SM — преміум детейлінг у Дніпрі. Детейлинг SM — премиум
+        детейлинг в Днепре. вул. Петра Бикова, 16.
+        <a href="tel:+380973624845" style="color: #fff500"
+          >+38 (097) 362-48-45</a
+        >
       </p>
-      <p>Для повної версії сайту увімкніть JavaScript.</p>
     </noscript>
 
     <div id="preloader" role="status" aria-live="polite">
