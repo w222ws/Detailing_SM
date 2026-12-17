@@ -1,10 +1,12 @@
-import { useEffect, useMemo, useRef } from 'react';
-import { domAnimation, LazyMotion, m, MotionConfig } from 'motion/react';
+import { useEffect, useRef } from 'react';
 import { ArrowLeftIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
 import logoImg from '../assets/logo.avif';
-import { brand, business } from '../config/site';
+import { useI18n } from '../i18n';
+import { brand } from '../config/site';
 import { locations } from '../config/locations';
-import { reviewPage } from '../config/review';
+import { useIsClient } from '../lib/hooks';
+import { pathFor } from '../lib/routes';
+import LangSwitch from './ui/LangSwitch';
 
 /* ==========================================================================
    /review — посадка з QR-коду. ПІД ТЕЛЕФОН: код сканують тільки з нього.
@@ -28,14 +30,10 @@ import { reviewPage } from '../config/review';
    під реплікою: на жетоні шириною ~16 px на екрані більше за дві
    літери просто не прочитається.
 
-   Лого в шапці йде з mix-blend-screen — у файлу своя чорна підкладка,
-   і без цього він висить на фоні помітною плашкою.
-
-   Рух лише там, де щось означає: кіт вистрибує знизу з перельотом,
+   Уся анімація — CSS (keyframes catJump / tailWag / sparkle / loadIn
+   в index.css). Рух лише там, де щось означає: кіт вистрибує знизу з перельотом,
    хвіст вильне після приземлення, блиск спалахує останнім.
    ========================================================================== */
-
-const EASE = [0.22, 1, 0.36, 1] as const;
 
 /* Зіниця rx=5 у вузькому прищуреному оці — більше за ці межі вилазить */
 const PUPIL_X = 3.5;
@@ -57,23 +55,12 @@ const MOUTHS = [
 
 const clamp = (v: number) => Math.max(-1, Math.min(1, v));
 
-const reveal = (delay: number) => ({
-  initial: { opacity: 0, y: 12 },
-  animate: { opacity: 1, y: 0 },
-  transition: { duration: 0.5, delay, ease: EASE },
-});
+/** Поява при завантаженні — CSS-клас load-in, затримка в секундах. */
+const enter = (delay: number) => ({ animationDelay: `${delay}s` });
 
-/** «м. Дніпро, вул. Петра Бикова, 16» → місто дрібним, вулиця великим.
-    Природна ієрархія самої адреси — на відміну від вигаданої нумерації
-    «01 / 02», яка натякає на послідовність там, де її немає. */
-const splitAddress = (address: string) => {
-  const i = address.indexOf(',');
-  if (i === -1) return { city: null, street: address };
-  return {
-    city: address.slice(0, i).trim(),
-    street: address.slice(i + 1).trim(),
-  };
-};
+/** Випадкова репліка кота. Обирається один раз на завантаження; у HTML
+    з пререндеру — перша, після гідратації — випадкова (до появи тексту). */
+const randomPick = Math.random();
 
 type CatRefs = {
   eyes: React.RefObject<SVGGElement | null>;
@@ -93,22 +80,17 @@ function Carbon({ eyes, pupils, mouth }: CatRefs) {
       preserveAspectRatio="xMidYMid meet"
     >
       {/* Хвіст — окремо від тіла, бо вильне після приземлення */}
-      <m.g
-        initial={{ rotate: 0 }}
-        animate={{ rotate: [0, -8, 5, -2, 0] }}
-        transition={{
-          duration: 1.1,
-          delay: 1,
-          times: [0, 0.3, 0.58, 0.82, 1],
-          ease: 'easeOut',
+      <g
+        style={{
+          transformOrigin: '238px 292px',
+          animation: 'tailWag 1.1s ease-out 1s both',
         }}
-        style={{ transformOrigin: '238px 292px' }}
       >
         <path
           d="M234.373 251.55C273.142 241.462 303.749 282.822 274.163 312.078C238.454 347.385 130.31 345.368 83.3791 327.209C70.1161 321.157 77.6965 298.963 93 299.972C147.072 319.139 221.11 321.157 251.717 299.972C268.041 288.875 258.859 273.743 244.576 276.77C223.151 283.831 214.989 258.611 234.373 251.55Z"
           fill="#2c2f3a"
         />
-      </m.g>
+      </g>
 
       {/* Тіло */}
       <path
@@ -206,38 +188,20 @@ function Carbon({ eyes, pupils, mouth }: CatRefs) {
   );
 }
 
-export function ReviewPage() {
+function ReviewPage() {
+  const { lang, t } = useI18n();
+  const isClient = useIsClient();
+  const phrases = t.reviewPage.phrases;
+  const phrase =
+    phrases[isClient ? Math.floor(randomPick * phrases.length) : 0];
+
   const eyes = useRef<SVGGElement>(null);
   const pupils = useRef<SVGGElement>(null);
   const mouth = useRef<SVGPathElement>(null);
   const mouthIndex = useRef(0);
 
-  const phrase = useMemo(
-    () =>
-      reviewPage.phrases[Math.floor(Math.random() * reviewPage.phrases.length)],
-    [],
-  );
-
   useEffect(() => {
-    const prevTitle = document.title;
-    document.title = `Залишити відгук — ${brand.name}`;
-    const meta = document.createElement('meta');
-    meta.name = 'robots';
-    meta.content = 'noindex, nofollow';
-    document.head.appendChild(meta);
-    return () => {
-      document.title = prevTitle;
-      meta.remove();
-    };
-  }, []);
-
-  useEffect(() => {
-    if (
-      typeof window === 'undefined' ||
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches
-    ) {
-      return;
-    }
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
 
     /* Морг + зміна виразу. Рот підміняється на середині моргу, коли
        очі заплющені, — підміни не видно, а кіт ніби передумав. */
@@ -282,196 +246,174 @@ export function ReviewPage() {
   }, []);
 
   return (
-    <LazyMotion features={domAnimation} strict>
-      <MotionConfig reducedMotion="user">
-        <main className="relative flex min-h-dvh flex-col overflow-hidden bg-bg-main">
-          <div
-            aria-hidden
-            className="bg-honeycomb pointer-events-none absolute inset-0"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-linear-to-b from-bg-main via-bg-main/70 to-transparent"
-          />
-          <div
-            aria-hidden
-            className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-bg-main via-bg-main/70 to-transparent"
-          />
+    <main className="relative flex min-h-dvh flex-col overflow-hidden bg-bg-main">
+      <div
+        aria-hidden
+        className="bg-honeycomb pointer-events-none absolute inset-0"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 top-0 h-32 bg-linear-to-b from-bg-main via-bg-main/70 to-transparent"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-x-0 bottom-0 h-32 bg-linear-to-t from-bg-main via-bg-main/70 to-transparent"
+      />
 
-          <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-6 pb-10">
-            {/* ===== ШАПКА =====
+      <div className="relative z-10 mx-auto flex w-full max-w-md flex-1 flex-col px-6 pt-6 pb-10">
+        {/* ===== ШАПКА =====
                 Та сама панель, що в Header на головній: clip-cut, той
                 самий бордер, bg-bg-card і shadow-card. Сторінка коротка,
                 тож не fixed — просто стоїть зверху. */}
-            <m.header
-              {...reveal(0)}
-              className="relative flex h-[4.5rem] items-center justify-between gap-3 pr-4 pl-3"
-            >
-              <div
-                aria-hidden
-                className="clip-cut absolute inset-0 -z-10 border border-border-subtle bg-bg-card/95 shadow-card"
-              />
-              {/* Лого — круглий бейдж, тому квадратне й велике. У вузькій
+        <header className="load-in relative flex h-[4.5rem] items-center justify-between gap-3 pr-4 pl-3">
+          <div
+            aria-hidden
+            className="clip-cut absolute inset-0 -z-10 border border-border-subtle bg-bg-card/95 shadow-card"
+          />
+          {/* Лого — круглий бейдж, тому квадратне й велике. У вузькій
                   смужці h-9 w-auto воно просто губилось. Файл уже
                   прозорий, жодних блендів не треба. */}
-              <a
-                href="/"
-                aria-label={`${brand.name}: на головну`}
-                className="relative block size-14 shrink-0"
-              >
-                <img
-                  src={logoImg}
-                  alt={brand.name}
-                  width={56}
-                  height={56}
-                  decoding="async"
-                  fetchPriority="high"
-                  className="h-full w-full bg-transparent object-contain"
-                />
-              </a>
-              <a
-                href="/"
-                className="group relative inline-flex shrink-0 items-center gap-2 font-mono text-[0.6rem] font-bold tracking-widest text-text-dim uppercase transition-colors hover:text-accent-yellow"
-              >
-                <ArrowLeftIcon
-                  aria-hidden
-                  weight="bold"
-                  className="size-3.5 transition-transform group-hover:-translate-x-0.5"
-                />
-                {reviewPage.backLabel}
-              </a>
-            </m.header>
+          <a
+            href={pathFor(lang)}
+            aria-label={t.header.homeLabel(brand.name)}
+            className="relative block size-14 shrink-0"
+          >
+            <img
+              src={logoImg}
+              alt={brand.name}
+              width={480}
+              height={223}
+              decoding="async"
+              fetchPriority="high"
+              className="h-full w-full bg-transparent object-contain"
+            />
+          </a>
+          <div className="relative flex items-center gap-3">
+            <LangSwitch />
+            <a
+              href={pathFor(lang)}
+              className="group relative inline-flex shrink-0 items-center gap-2 font-mono text-[0.6rem] font-bold tracking-widest text-text-dim uppercase transition-colors hover:text-accent-yellow"
+            >
+              <ArrowLeftIcon
+                aria-hidden
+                weight="bold"
+                className="size-3.5 transition-transform group-hover:-translate-x-0.5"
+              />
+              {t.common.toHome}
+            </a>
+          </div>
+        </header>
 
-            {/* Контент центрується у вільному просторі — інакше на
+        {/* Контент центрується у вільному просторі — інакше на
                 високих екранах під кнопками лишається діра */}
-            <div className="flex flex-1 flex-col justify-center py-6">
-              {/* ===== КАРБОН ===== */}
-              <div className="relative mx-auto w-[64%] max-w-[15rem]">
-                {/* Блиск — спалахує останнім, уже після приземлення.
+        <div className="flex flex-1 flex-col justify-center py-6">
+          {/* ===== КАРБОН ===== */}
+          <div className="relative mx-auto w-[64%] max-w-[15rem]">
+            {/* Блиск — спалахує останнім, уже після приземлення.
                     Чотири промені: символ чистої поверхні, тобто рівно
                     те, що студія робить з авто. */}
-                <m.svg
-                  aria-hidden
-                  viewBox="0 0 24 24"
-                  initial={{ opacity: 0, scale: 0.2, rotate: -40 }}
-                  animate={{ opacity: 1, scale: [0.2, 1.2, 1], rotate: 0 }}
-                  transition={{
-                    duration: 0.6,
-                    delay: 1.2,
-                    times: [0, 0.6, 1],
-                    ease: EASE,
-                  }}
-                  className="absolute -top-2 -right-2 z-10 size-8 text-accent-yellow"
-                >
-                  <path
-                    d="M12 0 L13.7 10.3 L24 12 L13.7 13.7 L12 24 L10.3 13.7 L0 12 L10.3 10.3 Z"
-                    fill="currentColor"
-                  />
-                </m.svg>
+            <svg
+              aria-hidden
+              viewBox="0 0 24 24"
+              style={{
+                animation: 'sparkle 0.6s var(--ease-out-expo) 1.2s both',
+              }}
+              className="absolute -top-2 -right-2 z-10 size-8 text-accent-yellow"
+            >
+              <path
+                d="M12 0 L13.7 10.3 L24 12 L13.7 13.7 L12 24 L10.3 13.7 L0 12 L10.3 10.3 Z"
+                fill="currentColor"
+              />
+            </svg>
 
-                {/* Вистрибує знизу з перельотом — так застрибують на стіл */}
-                <m.div
-                  initial={{ opacity: 0, y: 56, scale: 0.9 }}
-                  animate={{
-                    opacity: 1,
-                    y: [56, -8, 0],
-                    scale: [0.9, 1.03, 1],
-                  }}
-                  transition={{
-                    duration: 0.7,
-                    delay: 0.35,
-                    times: [0, 0.62, 1],
-                    ease: [0.3, 0.9, 0.4, 1],
-                  }}
-                >
-                  <Carbon eyes={eyes} pupils={pupils} mouth={mouth} />
-                </m.div>
-              </div>
-
-              {/* ===== РЕПЛІКА — вона ж заголовок ===== */}
-              <h1 className="mt-6 text-center font-display text-[1.9rem] leading-[1] uppercase sm:text-4xl">
-                <m.span {...reveal(0.85)} className="block text-text-main">
-                  {phrase[0]}
-                </m.span>
-                <m.span {...reveal(0.93)} className="block text-accent-yellow">
-                  {phrase[1]}
-                </m.span>
-              </h1>
-
-              <m.p
-                {...reveal(1.02)}
-                className="mt-3 text-center font-mono text-[0.55rem] font-bold tracking-[0.18em] text-text-dim uppercase"
-              >
-                {reviewPage.catTag}
-              </m.p>
-
-              {/* ===== ДІЯ ===== */}
-              <m.p
-                {...reveal(1.12)}
-                className="mt-9 font-mono text-[0.62rem] font-bold tracking-[0.2em] text-accent-yellow uppercase"
-              >
-                {reviewPage.chooseLabel}
-              </m.p>
-
-              <div className="mt-3 flex flex-col gap-2.5">
-                {locations.map((loc, i) => {
-                  const { city, street } = splitAddress(loc.address);
-                  return (
-                    <m.a
-                      key={loc.id}
-                      href={loc.reviewUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      initial={{ opacity: 0, y: 12 }}
-                      animate={{ opacity: 1, y: 0 }}
-                      transition={{
-                        duration: 0.45,
-                        delay: 1.2 + i * 0.08,
-                        ease: EASE,
-                      }}
-                      whileTap={{ scale: 0.985 }}
-                      className="clip-cut group flex items-center justify-between gap-3 border border-border-subtle bg-bg-elevated py-3.5 pr-3 pl-5 shadow-card transition-colors hover:border-accent-yellow"
-                    >
-                      <span className="min-w-0">
-                        {city && (
-                          <span className="block font-mono text-[0.55rem] font-bold tracking-widest text-text-dim uppercase">
-                            {city}
-                          </span>
-                        )}
-                        <span className="mt-0.5 block text-[0.95rem] leading-snug text-text-main">
-                          {street}
-                        </span>
-                      </span>
-                      <span
-                        aria-hidden
-                        className="clip-cut-sm grid size-11 shrink-0 place-items-center bg-accent-yellow text-bg-main transition-transform duration-300 group-hover:rotate-45"
-                      >
-                        <ArrowUpRightIcon weight="bold" className="size-5" />
-                      </span>
-                    </m.a>
-                  );
-                })}
-              </div>
+            {/* Вистрибує знизу з перельотом — так застрибують на стіл */}
+            <div
+              style={{
+                animation:
+                  'catJump 0.7s cubic-bezier(0.3, 0.9, 0.4, 1) 0.35s both',
+              }}
+            >
+              <Carbon eyes={eyes} pupils={pupils} mouth={mouth} />
             </div>
+          </div>
 
-            {/* ===== МІНІ-ПІДВАЛ =====
+          {/* ===== РЕПЛІКА — вона ж заголовок ===== */}
+          <h1 className="mt-6 text-center font-display text-[1.9rem] leading-[1] uppercase sm:text-4xl">
+            <span style={enter(0.85)} className="load-in block text-text-main">
+              {phrase[0]}
+            </span>
+            <span
+              style={enter(0.93)}
+              className="load-in block text-accent-yellow"
+            >
+              {phrase[1]}
+            </span>
+          </h1>
+
+          <p
+            style={enter(1.02)}
+            className="load-in mt-3 text-center font-mono text-[0.55rem] font-bold tracking-[0.18em] text-text-dim uppercase"
+          >
+            {t.reviewPage.catTag}
+          </p>
+
+          {/* ===== ДІЯ ===== */}
+          <p
+            style={enter(1.12)}
+            className="load-in mt-9 font-mono text-[0.62rem] font-bold tracking-[0.2em] text-accent-yellow uppercase"
+          >
+            {t.reviewPage.choose}
+          </p>
+
+          <div className="mt-3 flex flex-col gap-2.5">
+            {locations.map((loc, i) => {
+              return (
+                <a
+                  key={loc.id}
+                  href={loc.reviewUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  style={enter(1.2 + i * 0.08)}
+                  className="load-in clip-cut group flex items-center justify-between gap-3 border border-border-subtle bg-bg-elevated py-3.5 pr-3 pl-5 shadow-card transition-[border-color,scale] hover:border-accent-yellow active:scale-[0.985]"
+                >
+                  <span className="min-w-0">
+                    <span className="block font-mono text-[0.55rem] font-bold tracking-widest text-text-dim uppercase">
+                      {t.cityPrefix} {t.city}
+                    </span>
+                    <span className="mt-0.5 block text-[0.95rem] leading-snug text-text-main">
+                      {t.locations[loc.id].street}
+                    </span>
+                  </span>
+                  <span
+                    aria-hidden
+                    className="clip-cut-sm grid size-11 shrink-0 place-items-center bg-accent-yellow text-bg-main transition-transform duration-300 group-hover:rotate-45"
+                  >
+                    <ArrowUpRightIcon weight="bold" className="size-5" />
+                  </span>
+                </a>
+              );
+            })}
+          </div>
+        </div>
+
+        {/* ===== МІНІ-ПІДВАЛ =====
                 Один рядок: копірайт і місто. Рік кінця береться з
                 системного годинника, початок — із brand.since, тож
                 нікому не треба згадувати про нього щосічня. */}
-            <m.footer {...reveal(1.45)}>
-              <div
-                aria-hidden
-                className="h-px bg-linear-to-r from-transparent via-border-subtle to-transparent"
-              />
-              <p className="mt-4 text-center font-mono text-[0.55rem] tracking-[0.15em] text-text-dim uppercase">
-                © {brand.since}—{new Date().getFullYear()} {brand.name} ·{' '}
-                {business.city}
-              </p>
-            </m.footer>
-          </div>
-        </main>
-      </MotionConfig>
-    </LazyMotion>
+        <footer style={enter(1.45)} className="load-in">
+          <div
+            aria-hidden
+            className="h-px bg-linear-to-r from-transparent via-border-subtle to-transparent"
+          />
+          <p
+            suppressHydrationWarning
+            className="mt-4 text-center font-mono text-[0.55rem] tracking-[0.15em] text-text-dim uppercase"
+          >
+            © {brand.since}—{new Date().getFullYear()} {brand.name} · {t.city}
+          </p>
+        </footer>
+      </div>
+    </main>
   );
 }
 

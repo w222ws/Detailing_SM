@@ -3,15 +3,13 @@
   publish = "dist"
 
 [build.environment]
-  NODE_VERSION = "20"
+  NODE_VERSION = "22"
 
-# SPA fallback (твоего _redirects достаточно, но дублируем для надёжности)
-[[redirects]]
-  from = "/*"
-  to = "/index.html"
-  status = 200
+# Редіректів-«заглушок» на /index.html немає навмисно: усі сторінки
+# пререндерені (/, /ru/, сторінки послуг /<slug>/ і /ru/<slug>/, /review/,
+# /ru/review/), а на неіснуючу адресу
+# Netlify сам віддає 404.html зі статусом 404.
 
-# Безпечні заголовки
 [[headers]]
   for = "/*"
   [headers.values]
@@ -20,13 +18,12 @@
     Referrer-Policy = "strict-origin-when-cross-origin"
     Permissions-Policy = "geolocation=(), microphone=(), camera=()"
 
-# Довгий кеш для статики з хешами (Vite додає хеші у назви)
+# Файли з хешем у назві (Vite) — кешуємо назавжди
 [[headers]]
   for = "/assets/*"
   [headers.values]
     Cache-Control = "public, max-age=31536000, immutable"
 
-# Фавікони та OG можна кешувати на день
 [[headers]]
   for = "/*.png"
   [headers.values]

@@ -1,78 +1,74 @@
+/* Послуги й ціни. Тексти — у словнику: t.services.items[id] (рядок у прайсі)
+   і t.servicePages[id] (окрема сторінка послуги).
+
+   Порядок — від дешевшої до дорожчої (гривневі ціни поставлені за курсом
+   на око). Так само вони йдуть у прайсі на головній.
+
+   ФОТО ПОСЛУГИ — один файл на послугу: src/assets/services/<id>.avif
+   (wash, interior, polish, technical, ceramic, graphene, ppf, antichrome).
+   Просто заміни файл з тією ж назвою. Найкраще — 1200×900 (4:3). */
+
+import { groupThousands } from '../lib/utils';
+
+export type ServiceId =
+  | 'wash'
+  | 'technical'
+  | 'polish'
+  | 'interior'
+  | 'graphene'
+  | 'ceramic'
+  | 'ppf'
+  | 'antichrome';
+
 export interface Service {
-  id: string;
-  title: string;
-  summary: string;
-  currency: 'UAH' | 'USD';
-
-  priceFrom?: number;
-
-  individual?: boolean;
-
+  id: ServiceId;
+  /** Адреса сторінки: /<slug>/ і /ru/<slug>/ */
+  slug: string;
+  /** null — ціна індивідуальна */
+  price: { from: number; currency: 'UAH' | 'USD' } | null;
+  /** Головна послуга студії — виділена картка в прайсі */
   featured?: boolean;
 }
 
 export const services: Service[] = [
-  {
-    id: 'wash',
-    title: 'Детейлінг-мийка авто',
-    summary:
-      'Ручна мийка хімією детейлінг-класу — без щіток, що лишають мікросколи',
-    currency: 'UAH',
-    priceFrom: 1300,
-  },
-  {
-    id: 'technical',
-    title: 'Технічний детейлінг',
-    summary: 'Моторний відсік, диски, арки та інші важкодоступні зони',
-    currency: 'USD',
-    priceFrom: 300,
-  },
-  {
-    id: 'polish',
-    title: 'Полірування авто',
-    summary:
-      'Прибираємо павутинку та матовість, повертаємо глибину кольору лаку',
-    currency: 'USD',
-    priceFrom: 200,
-  },
+  { id: 'wash', slug: 'myika', price: { from: 1300, currency: 'UAH' } },
   {
     id: 'interior',
-    title: 'Хімчистка салону автомобіля',
-    summary: 'Тканина, шкіра, пластик і стеля — без запахів і старих плям',
-    currency: 'UAH',
-    priceFrom: 8000,
+    slug: 'khimchystka',
+    price: { from: 8000, currency: 'UAH' },
   },
+  { id: 'polish', slug: 'poliruvannia', price: { from: 200, currency: 'USD' } },
   {
-    id: 'graphene',
-    title: 'Графенове покриття',
-    summary: 'Міцніший і довговічніший захист лаку, ніж класична кераміка',
-    currency: 'USD',
-    priceFrom: 300,
+    id: 'technical',
+    slug: 'tekhnichnyi-detailing',
+    price: { from: 300, currency: 'USD' },
   },
-  {
-    id: 'ceramic',
-    title: 'Керамічне покриття',
-    summary: 'Глибокий блиск і гідрофобний захист лаку на роки',
-    currency: 'USD',
-    priceFrom: 300,
-  },
+  { id: 'ceramic', slug: 'keramika', price: { from: 300, currency: 'USD' } },
+  { id: 'graphene', slug: 'hrafen', price: { from: 300, currency: 'USD' } },
   {
     id: 'ppf',
-    title: 'Антигравійна плівка',
-    summary:
-      'Фізичний захист кузова від сколів, піску та дрібних ударів — обираємо зону й пакет під авто',
-    currency: 'USD',
-    priceFrom: 350,
+    slug: 'plivka-ppf',
+    price: { from: 350, currency: 'USD' },
     featured: true,
   },
-  {
-    id: 'antichrome',
-    title: 'Антихром на авто',
-    summary: 'Хромовані елементи — у матовий чорний або колір кузова',
-    currency: 'UAH',
-    individual: true,
-  },
+  { id: 'antichrome', slug: 'antykhrom', price: null },
 ];
 
-export const priceDisclaimer =
-  'Ціни орієнтовні для будь-якого авто — точну суму називаємо після огляду.';
+export const serviceById = (id: ServiceId) =>
+  services.find((s) => s.id === id)!;
+
+export function formatPrice({ price }: Service): string | null {
+  if (!price) return null;
+  return price.currency === 'USD'
+    ? `$${price.from}`
+    : `${groupThousands(price.from)}\u00a0₴`;
+}
+
+const photos = import.meta.glob<string>('../assets/services/*.avif', {
+  eager: true,
+  import: 'default',
+});
+
+/** Фото послуги: src/assets/services/<id>.avif (або undefined, якщо файлу нема). */
+export const servicePhoto = (id: ServiceId): string | undefined =>
+  photos[`../assets/services/${id}.avif`];

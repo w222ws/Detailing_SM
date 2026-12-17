@@ -1,16 +1,13 @@
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import tailwindcss from '@tailwindcss/vite';
-import path from 'node:path';
-import { fileURLToPath } from 'node:url';
 
-const __dirname = path.dirname(fileURLToPath(import.meta.url));
-
-export default defineConfig({
+export default defineConfig(({ isSsrBuild }) => ({
   plugins: [react(), tailwindcss()],
-  resolve: {
-    alias: {
-      '@': path.resolve(__dirname, 'src'),
-    },
+  build: {
+    // SSR-збірка потрібна лише пререндеру — public/ туди не копіюємо
+    copyPublicDir: !isSsrBuild,
+    // картинки — завжди окремими файлами, а не base64 усередині JS
+    assetsInlineLimit: 0,
   },
-});
+}));

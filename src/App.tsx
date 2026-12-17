@@ -1,3 +1,7 @@
+import { I18nContext, i18nValues } from './i18n';
+import type { Route } from './lib/routes';
+import { useReveal } from './lib/reveal';
+import { RouteContext } from './lib/route-context';
 import Header from './components/Header';
 import Hero from './components/Hero';
 import Marquee from './components/Marquee';
@@ -8,18 +12,15 @@ import Reviews from './components/Reviews';
 import FAQ from './components/FAQ';
 import Contact from './components/Contact';
 import ReviewPage from './components/ReviewPage';
-import { REVIEW_PATH } from './config/review';
+import NotFound from './components/NotFound';
+import ServicePage from './components/ServicePage';
 
-const isReviewPage =
-  window.location.pathname.replace(/\/+$/, '') === REVIEW_PATH;
-
-export default function App() {
-  if (isReviewPage) return <ReviewPage />;
+function HomePage() {
+  useReveal();
 
   return (
-    <div className="relative min-h-screen bg-bg-main text-text-main bg-grain font-sans overflow-x-hidden selection:bg-accent-yellow selection:text-bg-main">
+    <div className="relative min-h-screen bg-bg-main bg-grain font-sans text-text-main">
       <Header />
-
       <main>
         <Hero />
         <Marquee />
@@ -31,5 +32,23 @@ export default function App() {
         <Contact />
       </main>
     </div>
+  );
+}
+
+const PAGES = {
+  home: HomePage,
+  review: ReviewPage,
+  notFound: NotFound,
+  service: ServicePage,
+};
+
+export default function App({ route }: { route: Route }) {
+  const Page = PAGES[route.page];
+  return (
+    <I18nContext value={i18nValues[route.lang]}>
+      <RouteContext value={route}>
+        <Page />
+      </RouteContext>
+    </I18nContext>
   );
 }

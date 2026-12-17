@@ -1,57 +1,88 @@
-import { useEffect, useRef, type CSSProperties } from 'react';
-import { marqueeLineOne, marqueeLineTwo } from '../config/marquee';
+import { useEffect, useRef } from 'react';
+import { useI18n } from '../i18n';
+import { cx } from '../lib/utils';
 
-function seededRandom(i: number) {
-  const x = Math.sin(i * 999.73) * 43758.5453;
-  return x - Math.floor(x);
-}
+/* Два рядки, що їдуть назустріч. Базовий рух — CSS-анімація transform
+   (.marquee-track у index.css), тобто на відеокарті. Скрол розганяє
+   стрічку й розвертає її за напрямком прокрутки, рядки трохи нахиляються.
 
-function jitterStyle(i: number): CSSProperties {
-  const duration = 1.8 + seededRandom(i) * 1.8;
-  const delay = -seededRandom(i + 101) * duration;
-  return {
-    animation: `var(--animate-marquee-word)`,
-    animationDuration: `${duration}s`,
-    animationDelay: `${delay}s`,
-    display: 'inline-block',
-    willChange: 'transform',
-  };
+   Чому не лагає: анімуються лише ДВА елементи (рядки цілком, не кожне
+   слово); JS працює тільки поки стрічка розганяється після скролу
+   (rAF сам зупиняється, коли розгін згас), а поза екраном анімація
+   на паузі (data-paused) і скрол ігнорується. */
+
+const WORD =
+  'text-2xl font-black uppercase sm:text-4xl md:text-6xl lg:text-8xl';
+const GAP = 'gap-6 pr-6 sm:gap-10 sm:pr-10 lg:gap-16 lg:pr-16';
+
+function Line({
+  items,
+  reverse,
+  className,
+}: {
+  items: string[];
+  reverse?: boolean;
+  className: string;
+}) {
+  return (
+    <div
+      className={cx(
+        'inline-flex',
+        reverse ? 'marquee-track-reverse' : 'marquee-track',
+      )}
+    >
+      {/* Вміст двічі: зсув на -50% дає безшовний цикл */}
+      {[0, 1].map((copy) => (
+        <div
+          key={copy}
+          aria-hidden={copy === 1 || undefined}
+          className={cx('flex shrink-0 items-center', GAP)}
+        >
+          {items.map((item) => (
+            <span key={item} className={cx(WORD, className)}>
+              {item}
+            </span>
+          ))}
+        </div>
+      ))}
+    </div>
+  );
 }
 
 function useScrollDrive() {
-  const section = useRef<HTMLElement>(null);
-  const lineOne = useRef<HTMLDivElement>(null);
-  const lineTwo = useRef<HTMLDivElement>(null);
+  const sectionRef = useRef<HTMLElement>(null);
+  const skewRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const el = section.current;
-    if (!el || window.matchMedia('(prefers-reduced-motion: reduce)').matches)
-      return;
+    const el = sectionRef.current;
+    if (!el) return;
 
-    const tracks = () =>
-      el
-        .getAnimations({ subtree: true })
-        .filter(
-          (a): a is CSSAnimation =>
-            a instanceof CSSAnimation &&
-            (a.animationName === 'marquee' ||
-              a.animationName === 'marqueeReverse'),
-        );
+    let visible = false;
+    const io = new IntersectionObserver(([entry]) => {
+      visible = entry.isIntersecting;
+      if (visible) delete el.dataset.paused;
+      else el.dataset.paused = '';
+    });
+    io.observe(el);
 
-    let anims = tracks();
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      return () => io.disconnect();
+
+    const anims = el
+      .getAnimations({ subtree: true })
+      .filter((a) => a instanceof CSSAnimation);
+
     let boost = 0;
     let dir = 1;
     let lastY = window.scrollY;
     let lastT = performance.now();
     let raf = 0;
-    let visible = false;
 
     const apply = () => {
       const rate = dir * (1 + boost);
       for (const a of anims) a.playbackRate = rate;
-      const skew = `skewX(${(-dir * Math.min(boost, 4) * 2.5).toFixed(2)}deg)`;
-      if (lineOne.current) lineOne.current.style.transform = skew;
-      if (lineTwo.current) lineTwo.current.style.transform = skew;
+      if (skewRef.current)
+        skewRef.current.style.transform = `skewX(${(-dir * Math.min(boost, 4) * 2.5).toFixed(2)}deg)`;
     };
 
     const tick = () => {
@@ -73,13 +104,7 @@ function useScrollDrive() {
       if (!raf) raf = requestAnimationFrame(tick);
     };
 
-    const io = new IntersectionObserver(([entry]) => {
-      visible = entry.isIntersecting;
-      if (visible) anims = tracks();
-    });
-    io.observe(el);
     window.addEventListener('scroll', onScroll, { passive: true });
-
     return () => {
       io.disconnect();
       window.removeEventListener('scroll', onScroll);
@@ -87,78 +112,38 @@ function useScrollDrive() {
     };
   }, []);
 
-  return { section, lineOne, lineTwo };
+  return { sectionRef, skewRef };
 }
 
 function Marquee() {
-  const lineOne = marqueeLineOne;
-  const lineTwo = marqueeLineTwo;
-  const drive = useScrollDrive();
+  const { t } = useI18n();
+  const { sectionRef, skewRef } = useScrollDrive();
 
   return (
     <section
-      ref={drive.section}
-      className="relative z-20 w-full overflow-hidden bg-bg-main bg-grain py-6 font-display sm:py-8 lg:py-12"
+      ref={sectionRef}
+      className="relative z-20 w-full overflow-hidden bg-bg-main bg-grain py-6 font-display tracking-tighter whitespace-nowrap select-none sm:py-8 lg:py-12"
     >
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 left-0 z-30 w-1/6 bg-linear-to-r from-bg-main to-transparent sm:w-1/5"
-      />
-      <div
-        aria-hidden
-        className="pointer-events-none absolute inset-y-0 right-0 z-30 w-1/6 bg-linear-to-l from-bg-main to-transparent sm:w-1/5"
-      />
-
-      <div className="-skew-y-1 w-full select-none overflow-hidden whitespace-nowrap tracking-tighter lg:-skew-y-2">
-        <div ref={drive.lineOne} className="will-change-transform">
-          <div className="pointer-events-none marquee-track inline-flex gap-6 pr-6 sm:gap-10 sm:pr-10 lg:gap-16 lg:pr-16">
-            {[0, 1].map((rep) => (
-              <div
-                key={rep}
-                aria-hidden={rep === 1}
-                className="flex shrink-0 items-center gap-6 sm:gap-10 lg:gap-16"
-              >
-                {lineOne.map((item, i) => (
-                  <span
-                    key={`${rep}-${i}`}
-                    style={jitterStyle(i)}
-                    className="text-2xl font-black uppercase text-border-strong transition-colors duration-300 hover:text-accent-yellow sm:text-4xl md:text-6xl lg:text-8xl"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
+      <div ref={skewRef} className="will-change-transform">
+        <div className="-skew-y-1 lg:-skew-y-2">
+          <Line items={t.marquee.lineOne} className="text-border-strong" />
+        </div>
+        <div className="relative -mt-1.5 skew-y-1 sm:-mt-2.5 md:-mt-4 lg:-mt-6 lg:skew-y-2">
+          <Line
+            items={t.marquee.lineTwo}
+            reverse
+            className="text-stroke-neon"
+          />
         </div>
       </div>
 
-      <div className="relative z-10 -mt-1.5 w-full skew-y-1 select-none overflow-hidden whitespace-nowrap tracking-tighter sm:-mt-2.5 md:-mt-4 lg:-mt-6 lg:skew-y-2">
-        <div ref={drive.lineTwo} className="will-change-transform">
-          <div className="pointer-events-none marquee-track-reverse inline-flex gap-6 pr-6 sm:gap-10 sm:pr-10 lg:gap-16 lg:pr-16">
-            {[0, 1].map((rep) => (
-              <div
-                key={rep}
-                aria-hidden={rep === 1}
-                className="flex shrink-0 items-center gap-6 sm:gap-10 lg:gap-16"
-              >
-                {lineTwo.map((item, i) => (
-                  <span
-                    key={`${rep}-${i}`}
-                    style={jitterStyle(i + 50)}
-                    className="text-stroke-neon text-2xl font-black uppercase sm:text-4xl md:text-6xl lg:text-8xl"
-                  >
-                    {item}
-                  </span>
-                ))}
-              </div>
-            ))}
-          </div>
-        </div>
-      </div>
+      {/* Краї розчиняються в тлі */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(90deg,var(--color-bg-main),transparent_18%,transparent_82%,var(--color-bg-main))]"
+      />
     </section>
   );
 }
 
 export default Marquee;
-export { Marquee };

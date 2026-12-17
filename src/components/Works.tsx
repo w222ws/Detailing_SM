@@ -1,4 +1,5 @@
 import {
+  useCallback,
   useEffect,
   useRef,
   useState,
@@ -6,59 +7,27 @@ import {
   type KeyboardEvent as ReactKeyboardEvent,
   type PointerEvent,
 } from 'react';
-import { domAnimation, LazyMotion, m } from 'motion/react';
 import {
-  ArrowsHorizontalIcon,
+  ArrowUpRightIcon,
   CaretLeftIcon,
   CaretRightIcon,
   XIcon,
   InstagramLogoIcon,
-  ArrowUpRightIcon,
 } from '@phosphor-icons/react';
-import { compare, gallery, worksIntro } from '../config/works';
-import { contacts } from '../config/site';
+import { useI18n } from '../i18n';
+import { compare, gallery } from '../config/works';
+import { INSTAGRAM_URL } from '../config/site';
+import { revealDelay } from '../lib/reveal';
+import { useMediaQuery } from '../lib/hooks';
+import { cx, pad2 } from '../lib/utils';
+import HexOutline from './ui/HexOutline';
+import SectionHeading from './ui/SectionHeading';
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-const cx = (...parts: Array<string | false | undefined>) =>
-  parts.filter(Boolean).join(' ');
-
-const reveal = (delay = 0) => ({
-  initial: { opacity: 0, y: 24 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-60px' },
-  transition: { duration: 0.7, delay, ease: EASE },
-});
-
-const pad2 = (n: number) => String(n).padStart(2, '0');
-
-function HexOutline({ className }: { className?: string }) {
-  return (
-    <svg
-      aria-hidden
-      viewBox="0 0 100 115.47"
-      preserveAspectRatio="none"
-      className={cx('pointer-events-none', className)}
-    >
-      <polygon
-        points="50,1 99,29.5 99,86 50,114.5 1,86 1,29.5"
-        fill="none"
-        stroke="currentColor"
-        strokeWidth="1"
-        vectorEffect="non-scaling-stroke"
-      />
-    </svg>
-  );
-}
-
-const BRACKETS = [
-  'top-4 left-4 border-t-2 border-l-2',
-  'top-4 right-4 border-t-2 border-r-2',
-  'bottom-4 left-4 border-b-2 border-l-2',
-  'bottom-4 right-4 border-b-2 border-r-2',
-];
+const TAG =
+  'pointer-events-none absolute top-3 bg-bg-main/75 px-2.5 py-1 font-mono text-[0.65rem] font-bold tracking-widest uppercase sm:top-4 sm:text-xs';
 
 function Compare({ before, after }: { before: string; after: string }) {
+  const { t } = useI18n();
   const box = useRef<HTMLDivElement>(null);
   const thumb = useRef<HTMLSpanElement>(null);
   const pos = useRef(50);
@@ -67,19 +36,19 @@ function Compare({ before, after }: { before: string; after: string }) {
 
   useEffect(() => () => cancelAnimationFrame(frame.current), []);
 
-  const paint = () => {
-    frame.current = 0;
-    box.current?.style.setProperty('--pos', `${pos.current}%`);
-    thumb.current?.setAttribute(
-      'aria-valuenow',
-      String(Math.round(pos.current)),
-    );
-  };
-
-  const setPos = (v: number) => {
+  /* Позиція живе в ref і пишеться в CSS-змінну раз на кадр — без ререндерів. */
+  const setPos = useCallback((v: number) => {
     pos.current = Math.min(100, Math.max(0, v));
-    if (!frame.current) frame.current = requestAnimationFrame(paint);
-  };
+    if (frame.current) return;
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0;
+      box.current?.style.setProperty('--pos', `${pos.current}%`);
+      thumb.current?.setAttribute(
+        'aria-valuenow',
+        String(Math.round(pos.current)),
+      );
+    });
+  }, []);
 
   useEffect(() => {
     const el = box.current;
@@ -118,7 +87,7 @@ function Compare({ before, after }: { before: string; after: string }) {
 
     io.observe(el);
     return () => io.disconnect();
-  }, []);
+  }, [setPos]);
 
   const fromPointer = (e: PointerEvent<HTMLDivElement>) => {
     const r = rect.current;
@@ -158,10 +127,10 @@ function Compare({ before, after }: { before: string; after: string }) {
     >
       <img
         src={after}
-        alt="Після роботи"
+        alt={t.works.afterAlt}
         draggable={false}
         decoding="async"
-        fetchPriority="high"
+        loading="lazy"
         className="pointer-events-none absolute inset-0 size-full object-cover"
       />
 
@@ -171,7 +140,7 @@ function Compare({ before, after }: { before: string; after: string }) {
       >
         <img
           src={before}
-          alt=""
+          alt={t.works.beforeAlt}
           draggable={false}
           decoding="async"
           loading="lazy"
@@ -184,40 +153,29 @@ function Compare({ before, after }: { before: string; after: string }) {
         className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_center,transparent_60%,rgb(7_7_10/0.45))]"
       />
 
-      {BRACKETS.map((b) => (
-        <span
-          key={b}
-          aria-hidden
-          className={cx(
-            'pointer-events-none absolute size-5 border-accent-yellow sm:size-8',
-            b,
-          )}
-        />
-      ))}
+      <span className={cx(TAG, 'left-3 text-text-main sm:left-4')}>
+        {t.works.before}
+      </span>
+      <span className={cx(TAG, 'right-3 text-accent-yellow sm:right-4')}>
+        {t.works.after}
+      </span>
 
       <div className="cmp-line pointer-events-none absolute inset-0">
-        <div className="absolute inset-y-0 left-0 w-px -translate-x-1/2 bg-white/45">
+        <div className="absolute inset-y-0 left-0 w-0.5 -translate-x-1/2 bg-accent-yellow shadow-[0_0_12px_rgb(0_0_0/0.6)]">
           <span
             ref={thumb}
             role="slider"
             tabIndex={0}
-            aria-label="Порівняння до і після"
+            aria-label={t.works.compareLabel}
             aria-orientation="horizontal"
             aria-valuemin={0}
             aria-valuemax={100}
             aria-valuenow={50}
             onKeyDown={onKey}
-            style={{
-              clipPath:
-                'polygon(0 0, calc(100% - 7px) 0, 100% 7px, 100% 100%, 7px 100%, 0 calc(100% - 7px))',
-            }}
-            className="pointer-events-auto absolute top-1/2 left-1/2 grid size-9 -translate-x-1/2 -translate-y-1/2 place-items-center border border-white/15 bg-bg-card/90 text-text-muted shadow-card outline-none transition-colors duration-200 hover:text-text-main focus-visible:bg-bg-card focus-visible:text-accent-yellow sm:size-10"
+            className="clip-cut-sm pointer-events-auto absolute top-1/2 left-1/2 flex h-11 w-14 -translate-x-1/2 -translate-y-1/2 items-center justify-center gap-0.5 bg-accent-yellow text-bg-main outline-none transition-[scale] duration-200 hover:scale-105 focus-visible:scale-110 sm:h-12 sm:w-16"
           >
-            <ArrowsHorizontalIcon
-              aria-hidden
-              weight="bold"
-              className="size-4"
-            />
+            <CaretLeftIcon aria-hidden weight="bold" className="size-4" />
+            <CaretRightIcon aria-hidden weight="bold" className="size-4" />
           </span>
         </div>
       </div>
@@ -225,30 +183,11 @@ function Compare({ before, after }: { before: string; after: string }) {
   );
 }
 
+/** Плиток у ряду сот: 2 / 3 / 5 залежно від ширини. */
 function useCols() {
-  const read = () =>
-    window.matchMedia('(min-width: 64rem)').matches
-      ? 5
-      : window.matchMedia('(min-width: 40rem)').matches
-        ? 3
-        : 2;
-
-  const [n, setN] = useState(read);
-
-  useEffect(() => {
-    const queries = ['(min-width: 64rem)', '(min-width: 40rem)'].map((q) =>
-      window.matchMedia(q),
-    );
-
-    const update = () => setN(read());
-
-    queries.forEach((q) => q.addEventListener('change', update));
-
-    return () =>
-      queries.forEach((q) => q.removeEventListener('change', update));
-  }, []);
-
-  return n;
+  const lg = useMediaQuery('(min-width: 64rem)');
+  const sm = useMediaQuery('(min-width: 40rem)');
+  return lg ? 5 : sm ? 3 : 2;
 }
 
 function Honeycomb({
@@ -258,6 +197,7 @@ function Honeycomb({
   photos: string[];
   onOpen: (i: number) => void;
 }) {
+  const { t } = useI18n();
   const n = useCols();
 
   const rows: Array<{ odd: boolean; cells: Array<number | null> }> = [];
@@ -273,7 +213,11 @@ function Honeycomb({
   }
 
   return (
-    <div style={{ '--n': n } as CSSProperties} className="hex-comb">
+    <div
+      data-reveal="stagger"
+      style={{ '--n': n } as CSSProperties}
+      className="hex-comb"
+    >
       {rows.map((row, r) => (
         <div key={r} className={cx('hex-row', row.odd && 'hex-row-odd')}>
           {row.cells.map((photo, k) =>
@@ -282,52 +226,30 @@ function Honeycomb({
                 <HexOutline className="absolute inset-[7%] text-border-subtle/45" />
               </span>
             ) : (
-              <m.div
+              <div
                 key={photos[photo]}
+                data-reveal-item
+                style={revealDelay((r + k) * 60)}
                 className="hex-cell"
-                initial={{
-                  opacity: 0,
-                  scale: 0.75,
-                  rotate: k % 2 === 0 ? -5 : 5,
-                }}
-                whileInView={{ opacity: 1, scale: 1, rotate: 0 }}
-                viewport={{ once: true, margin: '-40px' }}
-                transition={{
-                  duration: 0.55,
-                  delay: (r + k) * 0.05,
-                  ease: EASE,
-                }}
               >
                 <button
                   type="button"
                   onClick={() => onOpen(photo)}
-                  aria-label={`Відкрити фото ${photo + 1}`}
+                  aria-label={t.works.openPhoto(photo + 1)}
                   className="group clip-hex absolute inset-0 bg-border-subtle outline-none transition-colors duration-300 hover:bg-accent-yellow focus-visible:bg-accent-yellow"
                 >
                   <span className="clip-hex absolute inset-[3px] overflow-hidden bg-bg-card">
                     <img
                       src={photos[photo]}
-                      alt=""
-                      loading={photo < 3 ? 'eager' : 'lazy'}
+                      alt={t.works.photoAlt(photo + 1)}
+                      loading="lazy"
                       decoding="async"
                       draggable={false}
-                      className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-110"
+                      className="size-full object-cover transition-transform duration-500 ease-out group-hover:scale-105"
                     />
-
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-0 bg-linear-to-t from-bg-main/50 via-transparent to-transparent opacity-0 transition-opacity duration-300 group-hover:opacity-100"
-                    />
-
-                    <span
-                      aria-hidden
-                      className="pointer-events-none absolute inset-x-0 bottom-[16%] text-center font-mono text-xs font-bold tracking-[0.3em] text-accent-yellow opacity-0 transition-opacity duration-300 group-hover:opacity-100 group-focus-visible:opacity-100"
-                    >
-                      {pad2(photo + 1)}
-                    </span>
                   </span>
                 </button>
-              </m.div>
+              </div>
             ),
           )}
         </div>
@@ -336,15 +258,35 @@ function Honeycomb({
   );
 }
 
+const ARROW =
+  'clip-cut-sm absolute top-1/2 z-10 hidden size-12 -translate-y-1/2 place-items-center border border-border-strong bg-bg-main/70 text-text-main transition-colors hover:border-accent-yellow hover:text-accent-yellow disabled:pointer-events-none disabled:opacity-30 md:grid';
+
+/** Перегляд фото: кожне — в однаковій рамці (фото вписане цілком, поля
+ *  заповнює його ж розмита копія), гортання свайпом, стрілками, клавішами
+ *  або стрічкою мініатюр; смужка вгорі показує, де ти в галереї. */
 function Lightbox({ start, onClose }: { start: number; onClose: () => void }) {
+  const { t } = useI18n();
+  const [index, setIndex] = useState(start);
   const dialog = useRef<HTMLDialogElement>(null);
   const strip = useRef<HTMLDivElement>(null);
-  const counter = useRef<HTMLSpanElement>(null);
+  const thumbs = useRef<HTMLDivElement>(null);
+  const last = gallery.length - 1;
+
+  const go = useCallback(
+    (i: number) => {
+      const s = strip.current;
+      if (!s) return;
+      s.scrollTo({
+        left: Math.min(last, Math.max(0, i)) * s.clientWidth,
+        behavior: 'smooth',
+      });
+    },
+    [last],
+  );
 
   useEffect(() => {
     const d = dialog.current;
     const s = strip.current;
-
     if (!d || !s) return;
 
     d.showModal();
@@ -352,193 +294,229 @@ function Lightbox({ start, onClose }: { start: number; onClose: () => void }) {
     document.documentElement.style.overflow = 'hidden';
 
     const onKey = (e: KeyboardEvent) => {
-      if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') {
-        const strp = strip.current;
-        if (!strp) return;
-
-        e.preventDefault();
-
-        strp.scrollBy({
-          left: (e.key === 'ArrowRight' ? 1 : -1) * strp.clientWidth,
-          behavior: 'smooth',
-        });
-      }
+      if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return;
+      e.preventDefault();
+      const cur = Math.round(s.scrollLeft / s.clientWidth);
+      go(cur + (e.key === 'ArrowRight' ? 1 : -1));
     };
-
     document.addEventListener('keydown', onKey);
 
     return () => {
       document.documentElement.style.overflow = '';
       document.removeEventListener('keydown', onKey);
     };
-  }, [start]);
+  }, [start, go]);
+
+  /* Активна мініатюра завжди в полі зору */
+  useEffect(() => {
+    const thumb = thumbs.current?.children[index] as HTMLElement | undefined;
+    thumb?.scrollIntoView({ block: 'nearest', inline: 'center' });
+  }, [index]);
 
   const onScroll = () => {
     const s = strip.current;
-    if (!s || !counter.current) return;
-
-    const i = Math.round(s.scrollLeft / s.clientWidth);
-    counter.current.textContent = pad2(i + 1);
-  };
-
-  const go = (dir: 1 | -1) => {
-    const s = strip.current;
-
-    if (s) s.scrollBy({ left: dir * s.clientWidth, behavior: 'smooth' });
+    if (s) setIndex(Math.round(s.scrollLeft / s.clientWidth));
   };
 
   return (
     <dialog
       ref={dialog}
       onClose={onClose}
-      onClick={(e) => e.target === dialog.current && onClose()}
-      aria-label="Фото робіт"
-      className="fixed inset-0 m-0 size-full max-h-none max-w-none bg-bg-main p-0 text-text-main backdrop:bg-transparent"
+      aria-label={t.works.lightbox}
+      className="fixed inset-0 m-0 flex size-full max-h-none max-w-none flex-col bg-bg-main p-0 text-text-main backdrop:bg-transparent"
     >
+      <div className="relative flex h-16 shrink-0 items-center justify-between pr-3 pl-5">
+        <p className="font-mono text-sm font-bold tracking-widest tabular-nums">
+          <span className="text-accent-yellow">{pad2(index + 1)}</span>
+          <span className="text-text-dim"> / {pad2(gallery.length)}</span>
+        </p>
+        <button
+          type="button"
+          onClick={onClose}
+          aria-label={t.common.close}
+          className="clip-cut-sm grid size-12 place-items-center bg-accent-yellow text-bg-main transition-transform active:scale-90"
+        >
+          <XIcon aria-hidden weight="bold" className="size-5" />
+        </button>
+        <span
+          aria-hidden
+          className="absolute inset-x-0 bottom-0 h-px bg-border-subtle"
+        >
+          <span
+            style={{ width: `${((index + 1) / gallery.length) * 100}%` }}
+            className="block h-full bg-accent-yellow transition-[width] duration-300 ease-out"
+          />
+        </span>
+      </div>
+
+      <div className="relative min-h-0 flex-1">
+        <div
+          ref={strip}
+          onScroll={onScroll}
+          className="flex size-full snap-x snap-mandatory overflow-x-auto overscroll-x-contain [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        >
+          {gallery.map((src, i) => (
+            <div
+              key={src}
+              onClick={(e) => e.target === e.currentTarget && onClose()}
+              className="grid size-full shrink-0 snap-center snap-always place-items-center px-3 py-4 [container-type:size] sm:px-20"
+            >
+              <div className="clip-cut-sm relative aspect-[4/5] w-[min(100cqw,80cqh)] overflow-hidden bg-bg-elevated sm:aspect-[4/3] sm:w-[min(100cqw,133cqh)]">
+                {Math.abs(i - index) <= 1 && (
+                  <img
+                    aria-hidden
+                    src={src}
+                    alt=""
+                    decoding="async"
+                    className="absolute inset-0 size-full scale-110 object-cover opacity-40 blur-2xl"
+                  />
+                )}
+                <img
+                  src={src}
+                  alt={t.works.photoAlt(i + 1)}
+                  decoding="async"
+                  loading={Math.abs(i - start) <= 1 ? 'eager' : 'lazy'}
+                  draggable={false}
+                  className="absolute inset-0 size-full object-contain"
+                />
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <button
+          type="button"
+          onClick={() => go(index - 1)}
+          disabled={index === 0}
+          aria-label={t.works.prev}
+          className={cx(ARROW, 'left-4')}
+        >
+          <CaretLeftIcon aria-hidden weight="bold" className="size-5" />
+        </button>
+        <button
+          type="button"
+          onClick={() => go(index + 1)}
+          disabled={index === last}
+          aria-label={t.works.next}
+          className={cx(ARROW, 'right-4')}
+        >
+          <CaretRightIcon aria-hidden weight="bold" className="size-5" />
+        </button>
+      </div>
+
       <div
-        ref={strip}
-        onScroll={onScroll}
-        className="flex size-full snap-x snap-mandatory overflow-x-auto [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
+        ref={thumbs}
+        role="group"
+        aria-label={t.works.thumbs}
+        className="flex shrink-0 gap-2 overflow-x-auto px-5 py-4 [scrollbar-width:none] sm:justify-center [&::-webkit-scrollbar]:hidden"
       >
         {gallery.map((src, i) => (
-          <div
+          <button
             key={src}
-            onClick={(e) => e.target === e.currentTarget && onClose()}
-            className="grid size-full shrink-0 snap-center place-items-center px-3 py-14 sm:px-16"
+            type="button"
+            onClick={() => go(i)}
+            aria-label={t.works.openPhoto(i + 1)}
+            aria-current={i === index || undefined}
+            className={cx(
+              'relative size-14 shrink-0 overflow-hidden border-2 transition-[opacity,border-color] duration-200 sm:size-16',
+              i === index
+                ? 'border-accent-yellow opacity-100'
+                : 'border-transparent opacity-45 hover:opacity-80',
+            )}
           >
-            <div className="clip-cut-sm relative aspect-[4/3] w-full max-w-5xl overflow-hidden bg-bg-elevated">
-              <img
-                src={src}
-                alt={`Робота ${i + 1}`}
-                decoding="async"
-                loading={Math.abs(i - start) <= 1 ? 'eager' : 'lazy'}
-                className="absolute inset-0 size-full object-contain"
-              />
-            </div>
-          </div>
+            <img
+              src={src}
+              alt=""
+              loading="lazy"
+              decoding="async"
+              draggable={false}
+              className="size-full object-cover"
+            />
+          </button>
         ))}
       </div>
-
-      <div className="pointer-events-none absolute top-5 left-5 flex items-baseline gap-1.5 font-mono text-sm font-bold tracking-widest uppercase">
-        <span ref={counter} className="tabular-nums text-accent-yellow">
-          {pad2(start + 1)}
-        </span>
-        <span className="text-text-dim">/ {pad2(gallery.length)}</span>
-      </div>
-
-      <button
-        type="button"
-        onClick={onClose}
-        aria-label="Закрити"
-        className="clip-cut-sm absolute top-3 right-3 grid size-12 place-items-center bg-accent-yellow text-bg-main shadow-card transition-transform active:scale-90"
-      >
-        <XIcon aria-hidden weight="bold" className="size-5" />
-      </button>
-
-      <button
-        type="button"
-        onClick={() => go(-1)}
-        aria-label="Попереднє фото"
-        className="clip-cut-sm absolute top-1/2 left-4 hidden size-12 -translate-y-1/2 place-items-center border border-border-strong bg-bg-main/60 text-text-main transition-colors hover:border-accent-yellow hover:text-accent-yellow md:grid"
-      >
-        <CaretLeftIcon aria-hidden weight="bold" className="size-5" />
-      </button>
-
-      <button
-        type="button"
-        onClick={() => go(1)}
-        aria-label="Наступне фото"
-        className="clip-cut-sm absolute top-1/2 right-4 hidden size-12 -translate-y-1/2 place-items-center border border-border-strong bg-bg-main/60 text-text-main transition-colors hover:border-accent-yellow hover:text-accent-yellow md:grid"
-      >
-        <CaretRightIcon aria-hidden weight="bold" className="size-5" />
-      </button>
     </dialog>
   );
 }
 
-export function Works() {
+function Works() {
+  const { t } = useI18n();
   const [open, setOpen] = useState<number | null>(null);
+  const [title, accent] = t.works.heading;
 
   if (!compare && gallery.length === 0) return null;
 
   return (
-    <LazyMotion features={domAnimation} strict>
-      <section
-        id="works"
-        className="relative overflow-hidden bg-bg-main py-20 sm:py-24 lg:py-32"
-      >
-        <div
-          aria-hidden
-          className="bg-honeycomb pointer-events-none absolute inset-0"
-        />
+    <section
+      id="works"
+      className="relative overflow-hidden bg-bg-main py-20 sm:py-24 lg:py-32"
+    >
+      {/* Соти приглушені, як у «Відгуках»: секція висока, тож відблиск
+          тла розтягується в світлі плями */}
+      <div
+        aria-hidden
+        className="bg-honeycomb pointer-events-none absolute inset-0 opacity-55"
+      />
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 bg-[linear-gradient(var(--color-bg-main),transparent_7rem,transparent_calc(100%-7rem),var(--color-bg-main))]"
+      />
 
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-linear-to-b from-bg-main via-bg-main/60 to-transparent"
-        />
+      <div className="container-site relative">
+        <SectionHeading title={title} accent={accent} intro={t.works.intro} />
 
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-x-0 bottom-0 h-28 bg-linear-to-t from-bg-main via-bg-main/60 to-transparent"
-        />
-
-        <div className="container-site relative">
-          <m.h2
-            {...reveal()}
-            className="font-display text-4xl text-text-main uppercase sm:text-5xl lg:text-6xl"
+        {compare && (
+          <div
+            data-reveal
+            style={revealDelay(150)}
+            className="mt-10 lg:mx-auto lg:mt-14 lg:max-w-3xl"
           >
-            Наші <span className="text-accent-yellow">роботи</span>
-          </m.h2>
+            <Compare before={compare.before} after={compare.after} />
+          </div>
+        )}
 
-          <m.p
-            {...reveal(0.1)}
-            className="mt-4 max-w-md text-sm text-text-muted sm:text-base"
+        {gallery.length > 0 && (
+          <div className={cx(compare ? 'mt-14 lg:mt-20' : 'mt-10 lg:mt-14')}>
+            <Honeycomb photos={gallery} onOpen={setOpen} />
+          </div>
+        )}
+
+        {/* Заклик в Instagram: по центру, контурна кнопка — помітна, але
+            не сперечається з жовтою кнопкою запису */}
+        <div
+          data-reveal
+          className="mt-12 flex flex-col items-center text-center sm:mt-16"
+        >
+          <a
+            href={INSTAGRAM_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="group clip-cut-sm inline-flex bg-accent-yellow/50 p-px transition-colors duration-300 hover:bg-accent-yellow"
           >
-            {worksIntro}
-          </m.p>
-
-          {compare && (
-            <m.div
-              {...reveal(0.22)}
-              className="mt-10 lg:mx-auto lg:mt-14 lg:max-w-3xl"
-            >
-              <Compare before={compare.before} after={compare.after} />
-            </m.div>
-          )}
-
-          {gallery.length > 0 && (
-            <div className={cx(compare ? 'mt-14 lg:mt-20' : 'mt-10 lg:mt-14')}>
-              <Honeycomb photos={gallery} onOpen={setOpen} />
-            </div>
-          )}
-
-          <m.div
-            {...reveal(0.12)}
-            className="mt-12 flex justify-center sm:mt-16"
-          >
-            <a
-              href={contacts.instagram.href}
-              target="_blank"
-              rel="noopener noreferrer"
-              aria-label="Більше робіт та відео в Instagram"
-              className="group clip-cut-sm inline-flex min-h-14 max-w-full items-center justify-center gap-3 border border-border-strong px-6 py-4 text-base font-semibold text-text-main transition-colors duration-300 hover:border-accent-yellow hover:text-accent-yellow focus-visible:border-accent-yellow focus-visible:text-accent-yellow focus-visible:outline-none sm:min-h-16 sm:gap-4 sm:px-10 sm:py-5"
-            >
-              <span className="text-balance">Більше робіт та відео</span>
-
+            {/* Рамка — це жовтий шар на 1px з-під темної кнопки: так обвід
+                іде й по зрізаних кутах */}
+            <span className="clip-cut-sm inline-flex items-center gap-3 bg-bg-main px-6 py-3.5 font-display text-base font-bold tracking-[0.08em] text-text-main uppercase transition-colors duration-300 group-hover:bg-bg-elevated group-hover:text-accent-yellow sm:px-8">
               <InstagramLogoIcon
                 aria-hidden
                 weight="bold"
-                className="size-6 shrink-0 text-accent-yellow transition-transform duration-300 group-hover:scale-110"
+                className="size-5 text-accent-yellow"
               />
-            </a>
-          </m.div>
+              {t.works.moreLabel}
+              <ArrowUpRightIcon
+                aria-hidden
+                weight="bold"
+                className="size-4 text-accent-yellow transition-[translate] duration-300 group-hover:translate-x-0.5 group-hover:-translate-y-0.5"
+              />
+            </span>
+          </a>
+          <p className="mt-3 font-mono text-xs text-text-dim">
+            @{INSTAGRAM_URL.split('/').pop()}
+          </p>
         </div>
+      </div>
 
-        {open !== null && (
-          <Lightbox start={open} onClose={() => setOpen(null)} />
-        )}
-      </section>
-    </LazyMotion>
+      {open !== null && <Lightbox start={open} onClose={() => setOpen(null)} />}
+    </section>
   );
 }
 

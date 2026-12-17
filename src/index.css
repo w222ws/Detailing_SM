@@ -14,7 +14,7 @@
    7. Типографіка
    8. Кнопки й посилання
    9. Компоненти: акордеон FAQ, повзунок ДО/ПІСЛЯ, соти галереї,
-      марі-стрічка, об'ємний «?» у FAQ
+      марі-стрічка, поява блоків при скролі
    10. Доступність (вимкнені анімації)
 
    ШРИФТИ:
@@ -64,11 +64,8 @@
   --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
 
-  /* анімації (animate-*). marquee-word підключається інлайн-стилем
-     у Marquee.tsx — не видаляти, хоч класу animate-marquee-word і нема */
-  --animate-marquee-word: marqueeWordJitter 2.4s ease-in-out infinite;
+  /* анімації (animate-*) */
   --animate-sweep: sweep 5s var(--ease-smooth) infinite;
-  --animate-call-ripple: callRipple 5s ease-out infinite;
   --animate-call-shake: callShake 5s ease-in-out infinite;
 }
 
@@ -92,21 +89,59 @@
   }
 }
 
-/* тремтіння окремого слова в стрічці — тривалість і затримку кожне
-   слово отримує своє (інлайн-стилем), тому рухаються не в унісон */
-@keyframes marqueeWordJitter {
-  0%,
-  100% {
-    transform: translateY(0) rotate(0deg);
+/* поява при завантаженні (клас load-in): Hero, сторінка відгуку.
+   Звідки виїжджає — змінні --in-y / --in-scale на елементі,
+   затримка — animation-delay */
+@keyframes loadIn {
+  from {
+    opacity: 0;
+    transform: translateY(var(--in-y, 14px)) scale(var(--in-scale, 1));
   }
-  25% {
-    transform: translateY(-0.2em) rotate(-1.5deg);
+}
+
+.load-in {
+  animation: loadIn 0.9s var(--ease-out-expo) both;
+}
+
+/* сторінка відгуку: кіт застрибує з перельотом, хвіст вильне, блиск спалахне */
+@keyframes catJump {
+  from {
+    opacity: 0;
+    transform: translateY(56px) scale(0.9);
   }
-  50% {
-    transform: translateY(0.1em) rotate(1deg);
+  62% {
+    opacity: 1;
+    transform: translateY(-8px) scale(1.03);
   }
-  75% {
-    transform: translateY(-0.1em) rotate(-0.5deg);
+  to {
+    transform: none;
+  }
+}
+
+@keyframes tailWag {
+  30% {
+    transform: rotate(-8deg);
+  }
+  58% {
+    transform: rotate(5deg);
+  }
+  82% {
+    transform: rotate(-2deg);
+  }
+}
+
+@keyframes sparkle {
+  from {
+    opacity: 0;
+    transform: scale(0.2) rotate(-40deg);
+  }
+  60% {
+    opacity: 1;
+    transform: scale(1.2) rotate(-8deg);
+  }
+  to {
+    opacity: 1;
+    transform: none;
   }
 }
 
@@ -121,19 +156,7 @@
   }
 }
 
-/* кнопка дзвінка в хедері: раз на ~5 с кільця + «тремтіння» трубки */
-@keyframes callRipple {
-  0% {
-    transform: scale(1);
-    opacity: 0.9;
-  }
-  30%,
-  100% {
-    transform: scale(2.1);
-    opacity: 0;
-  }
-}
-
+/* кнопка дзвінка в хедері: раз на ~5 с «тремтіння» трубки */
 @keyframes callShake {
   0%,
   26%,
@@ -297,6 +320,14 @@
 /* =========================================================
    6. ФОРМИ-СИЛУЕТИ
    ========================================================= */
+
+/* прокрутка без видимої смуги (мобільне меню) */
+@utility no-scrollbar {
+  scrollbar-width: none;
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
 
 /* фірмовий зріз двох кутів — великий і малий */
 @utility clip-cut {
@@ -606,14 +637,16 @@
 
 /* --- Марі-стрічка під Hero. Базова швидкість тут; під час скролу
        Marquee.tsx розганяє її (playbackRate) і розвертає за напрямком
-       прокрутки. На телефоні текст у ~4 рази дрібніший, тож за той самий
-       час проїжджає менший шлях — тому на малих екранах тривалість
-       коротша --- */
+       прокрутки. Анімуються лише два рядки цілком — це transform на
+       відеокарті. На телефоні текст дрібніший і проходить коротший шлях,
+       тому цикл коротший. Поза екраном — пауза (data-paused) --- */
 .marquee-track {
+  will-change: transform;
   animation: marquee 4.5s linear infinite;
 }
 
 .marquee-track-reverse {
+  will-change: transform;
   animation: marqueeReverse 3.4s linear infinite;
 }
 
@@ -635,6 +668,65 @@
   }
 }
 
+[data-paused] .marquee-track,
+[data-paused] .marquee-track-reverse {
+  animation-play-state: paused;
+}
+
+/* --- Наліпки партнерів (Partners.tsx) повільно ширяють. Тривалість
+       і зсув фази — --fd / --fdl на кожній, щоб рухались не в такт.
+       Поза екраном — на паузі (data-paused на розділі) --- */
+@keyframes stickerFloat {
+  0%,
+  100% {
+    transform: translateY(0) rotate(0);
+  }
+  50% {
+    transform: translateY(-7px) rotate(2.5deg);
+  }
+}
+
+.sticker-float {
+  animation: stickerFloat var(--fd, 6s) ease-in-out var(--fdl, 0s) infinite;
+}
+
+[data-paused] .sticker-float {
+  animation-play-state: paused;
+}
+
+/* --- Поява блоків при скролі (src/lib/reveal.ts). Ховаємо лише коли JS
+       працює (data-js на <html>) і людина не вимкнула анімації.
+       @layer components — щоб утиліти Tailwind могли це перебити --- */
+@layer components {
+  [data-reveal],
+  [data-reveal-item] {
+    transition:
+      opacity 0.8s var(--ease-out-expo),
+      transform 0.8s var(--ease-out-expo);
+    transition-delay: var(--d, 0ms);
+  }
+
+  @media (prefers-reduced-motion: no-preference) {
+    [data-js] [data-reveal]:not([data-shown]) {
+      opacity: 0;
+      transform: translateY(24px);
+    }
+
+    /* «Сходинка»: сам контейнер не рухається, по черзі з'являються
+       його data-reveal-item (затримка — --d на кожному). Елементи,
+       що домальовуються пізніше, у вже показаному контейнері видно одразу */
+    [data-js] [data-reveal='stagger']:not([data-shown]) {
+      opacity: 1;
+      transform: none;
+    }
+
+    [data-js] [data-reveal='stagger']:not([data-shown]) [data-reveal-item] {
+      opacity: 0;
+      transform: scale(0.82);
+    }
+  }
+}
+
 /* =========================================================
    10. ДОСТУПНІСТЬ — якщо в системі вимкнено анімації
    ========================================================= */
@@ -651,9 +743,9 @@
     transition-duration: 0.001ms !important;
   }
 
-  /* Марі-стрічка — візитівка сайту: не зупиняємо, а ведемо повільно
-     й без тремтіння слів. Інакше в кого в Windows вимкнені «ефекти
-     анімації», стрічка просто стоїть і виглядає зламаною. */
+  /* Марі-стрічка — візитівка сайту: не зупиняємо, а ведемо повільно.
+     Інакше в кого в Windows вимкнені «ефекти анімації», стрічка просто
+     стоїть і виглядає зламаною. */
   .marquee-track,
   .marquee-track-reverse {
     animation-duration: 40s !important;

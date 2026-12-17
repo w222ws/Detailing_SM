@@ -1,20 +1,26 @@
-import { useRef, useState, type KeyboardEvent, type PointerEvent } from 'react';
-import { domAnimation, LazyMotion, m } from 'motion/react';
-import { StarIcon } from '@phosphor-icons/react';
+import {
+  useRef,
+  useState,
+  type KeyboardEvent,
+  type PointerEvent,
+  type ReactNode,
+} from 'react';
+import {
+  CaretLeftIcon,
+  CaretRightIcon,
+  MapPinIcon,
+  StarIcon,
+} from '@phosphor-icons/react';
+import { useI18n } from '../i18n';
 import { reviews, type Review } from '../config/reviews';
 import { locations } from '../config/locations';
+import { revealDelay } from '../lib/reveal';
+import { cx, pad2 } from '../lib/utils';
+import SectionHeading from './ui/SectionHeading';
 
-const EASE = [0.22, 1, 0.36, 1] as const;
-
-const cx = (...parts: Array<string | false | null | undefined>) =>
-  parts.filter(Boolean).join(' ');
-
-const reveal = (delay = 0) => ({
-  initial: { opacity: 0, y: 20 },
-  whileInView: { opacity: 1, y: 0 },
-  viewport: { once: true, margin: '-60px' },
-  transition: { duration: 0.7, delay, ease: EASE },
-});
+/* Відгуки — стопка карток: тап або свайп відкидає верхню, вона йде
+   в кінець. Рух — лише transform верхньої картки (відеокарта).
+   Під заголовком — маршрут до студій: прочитав → поїхав. */
 
 const REST = [
   'translate3d(0,0,0) rotate(0deg)',
@@ -23,46 +29,32 @@ const REST = [
 ];
 const REST_HIDDEN = 'translate3d(0,28px,0) scale(0.91)';
 
+/** Найдовший відгук задає висоту стопки — картки не стрибають. */
 const LONGEST = reviews.reduce<Review | undefined>(
   (a, r) => (!a || r.text.length > a.text.length ? r : a),
   undefined,
 );
 
-const street = (address: string) => {
-  const parts = address.split(', ');
-  return parts.length > 1 && /^м\.\s/.test(parts[0])
-    ? parts.slice(1).join(', ')
-    : address;
-};
-
-function StarRow({
-  rating,
-  size = 'size-4',
-}: {
-  rating: number;
-  size?: string;
-}) {
-  return (
-    <span className="inline-flex gap-0.5" aria-hidden>
-      {Array.from({ length: 5 }, (_, i) => (
-        <StarIcon
-          key={i}
-          weight={i < rating ? 'fill' : 'regular'}
-          className={cx(
-            size,
-            i < rating ? 'text-accent-yellow' : 'text-border-strong',
-          )}
-        />
-      ))}
-    </span>
-  );
-}
-
 function Card({ review }: { review: Review }) {
+  const { t } = useI18n();
   return (
     <figure className="clip-cut flex h-full flex-col border border-border-subtle bg-bg-card p-6 shadow-card sm:p-8">
-      <span aria-label={`Оцінка ${review.rating} з 5`}>
-        <StarRow rating={review.rating} />
+      <span
+        role="img"
+        aria-label={t.reviews.rating(review.rating)}
+        className="inline-flex gap-0.5"
+      >
+        {Array.from({ length: 5 }, (_, i) => (
+          <StarIcon
+            key={i}
+            aria-hidden
+            weight={i < review.rating ? 'fill' : 'regular'}
+            className={cx(
+              'size-4',
+              i < review.rating ? 'text-accent-yellow' : 'text-border-strong',
+            )}
+          />
+        ))}
       </span>
       <blockquote className="mt-5 flex-1 text-base leading-relaxed text-text-main select-none sm:text-lg">
         {review.text}
@@ -74,7 +66,32 @@ function Card({ review }: { review: Review }) {
   );
 }
 
-export function Reviews() {
+/** Стрілка під стопкою: рамка — шар на 1px, щоб обвід ішов по зрізаному куту. */
+function StackButton({
+  label,
+  onClick,
+  children,
+}: {
+  label: string;
+  onClick: () => void;
+  children: ReactNode;
+}) {
+  return (
+    <button
+      type="button"
+      onClick={onClick}
+      aria-label={label}
+      className="group clip-cut-sm inline-flex bg-border-strong p-px transition-colors duration-200 hover:bg-accent-yellow"
+    >
+      <span className="clip-cut-sm grid size-[2.875rem] place-items-center bg-bg-main text-text-main transition-colors duration-200 group-hover:text-accent-yellow group-active:bg-bg-card">
+        {children}
+      </span>
+    </button>
+  );
+}
+
+function Reviews() {
+  const { t } = useI18n();
   const [order, setOrder] = useState(() => reviews.map((_, i) => i));
   const stack = useRef<HTMLDivElement>(null);
   const drag = useRef<{
@@ -85,12 +102,14 @@ export function Reviews() {
     active: boolean;
   } | null>(null);
   const busy = useRef(false);
+  const [title, accent] = t.reviews.heading;
 
   if (!reviews.length) return null;
 
   const topCard = () =>
     stack.current?.querySelector<HTMLElement>('[data-pos="0"]') ?? null;
 
+  /** Верхня картка відлітає вбік і йде в кінець стопки. */
   const fly = (dir: 1 | -1) => {
     const card = topCard();
     if (!card || busy.current) return;
@@ -107,6 +126,12 @@ export function Reviews() {
         }),
       );
     }, 290);
+  };
+
+  /** Назад: остання картка повертається нагору стопки. */
+  const prev = () => {
+    if (busy.current) return;
+    setOrder((o) => [o[o.length - 1], ...o.slice(0, -1)]);
   };
 
   const back = () => {
@@ -160,120 +185,142 @@ export function Reviews() {
 
   const onKey = (e: KeyboardEvent) => {
     if (e.key === 'ArrowRight') fly(1);
-    else if (e.key === 'ArrowLeft') fly(-1);
+    else if (e.key === 'ArrowLeft') prev();
   };
 
   return (
-    <LazyMotion features={domAnimation} strict>
-      <section
-        id="reviews"
-        className="relative overflow-hidden bg-bg-main py-20 sm:py-24 lg:py-32"
+    <section
+      id="reviews"
+      className="relative overflow-hidden bg-bg-main py-20 sm:py-24 lg:py-32"
+    >
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 select-none"
       >
-        <div
-          aria-hidden
-          className="pointer-events-none absolute inset-0 select-none"
-        >
-          <div className="bg-honeycomb absolute inset-0" />
-          <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-bg-main to-transparent" />
-          <div className="absolute inset-x-0 bottom-0 h-28 bg-linear-to-t from-bg-main to-transparent" />
-        </div>
+        {/* Тут секція висока, тож соти й відблиск розтягуються — приглушуємо,
+            щоб тло було таким же темним, як в інших секціях */}
+        <div className="bg-honeycomb absolute inset-0 opacity-55" />
+        <div className="absolute inset-0 bg-[linear-gradient(var(--color-bg-main),transparent_7rem,transparent_calc(100%-7rem),var(--color-bg-main))]" />
+      </div>
 
-        <div className="container-site relative grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:gap-x-24">
-          <div className="lg:col-start-1 lg:row-start-1">
-            <m.h2
-              {...reveal()}
-              className="font-display text-4xl text-text-main uppercase sm:text-5xl lg:text-6xl"
-            >
-              Відгуки <span className="text-accent-yellow">клієнтів</span>
-            </m.h2>
-            <m.p
-              {...reveal(0.06)}
-              className="mt-4 max-w-sm text-sm text-text-muted sm:text-base"
-            >
-              Дізнайтеся відгуки автовласників, які вже оцінили результат нашої
-              роботи
-            </m.p>
+      <div className="container-site relative grid gap-10 lg:grid-cols-[minmax(0,0.8fr)_minmax(0,1.2fr)] lg:grid-rows-[auto_1fr] lg:gap-x-16 xl:gap-x-24">
+        <SectionHeading
+          title={title}
+          accent={accent}
+          intro={t.reviews.intro}
+          className="lg:col-start-1 lg:row-start-1"
+        />
+
+        <div
+          data-reveal
+          style={revealDelay(100)}
+          className="relative self-center lg:col-start-2 lg:row-span-2 lg:row-start-1"
+        >
+          <div
+            ref={stack}
+            role="group"
+            aria-roledescription={t.reviews.stackRole}
+            aria-label={t.reviews.stackLabel}
+            tabIndex={0}
+            onKeyDown={onKey}
+            onPointerDown={onDown}
+            onPointerMove={onMove}
+            onPointerUp={onUp}
+            onPointerCancel={onCancel}
+            className="relative mx-auto w-full max-w-xl cursor-grab select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-yellow active:cursor-grabbing"
+          >
+            {LONGEST && (
+              <div aria-hidden className="invisible pb-8">
+                <Card review={LONGEST} />
+              </div>
+            )}
+
+            {order.map((cardIndex, pos) => (
+              <div
+                key={cardIndex}
+                data-pos={pos}
+                aria-hidden={pos !== 0}
+                className={cx(
+                  'absolute inset-x-0 top-0 bottom-8 transition-transform duration-300 ease-out will-change-transform [touch-action:pan-y]',
+                  pos > 2 && 'pointer-events-none opacity-0',
+                )}
+                style={{
+                  transform: REST[pos] ?? REST_HIDDEN,
+                  zIndex: reviews.length - pos,
+                }}
+              >
+                <Card review={reviews[cardIndex]} />
+              </div>
+            ))}
           </div>
 
-          <m.div
-            {...reveal(0.1)}
-            className="relative self-center lg:col-start-2 lg:row-span-2 lg:row-start-1"
-          >
-            <span
-              aria-hidden
-              className="pointer-events-none absolute -inset-x-6 -inset-y-10 -z-10 hidden bg-[radial-gradient(ellipse_72%_60%_at_50%_50%,rgb(7_7_10/0.95),rgb(7_7_10/0.6)_55%,transparent_80%)] lg:block"
-            />
-            <div
-              ref={stack}
-              role="group"
-              aria-roledescription="стопка відгуків"
-              aria-label="Відгуки клієнтів. Натисніть або свайпніть картку, щоб побачити наступний"
-              tabIndex={0}
-              onKeyDown={onKey}
-              onPointerDown={onDown}
-              onPointerMove={onMove}
-              onPointerUp={onUp}
-              onPointerCancel={onCancel}
-              className="relative mx-auto w-full max-w-xl cursor-grab select-none focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent-yellow active:cursor-grabbing"
+          {/* Керування стопкою: лічильник і стрілки — видно, скільки
+              відгуків і як гортати */}
+          <div className="mx-auto mt-3 flex w-full max-w-xl items-center justify-between gap-4">
+            <p
+              aria-live="polite"
+              className="font-mono text-sm font-bold tracking-widest text-text-dim tabular-nums"
             >
-              {LONGEST && (
-                <div aria-hidden className="invisible pb-8">
-                  <Card review={LONGEST} />
-                </div>
-              )}
-
-              {order.map((cardIndex, pos) => (
-                <div
-                  key={cardIndex}
-                  data-pos={pos}
-                  aria-hidden={pos !== 0}
-                  className={cx(
-                    'absolute inset-x-0 top-0 bottom-8 transition-transform duration-300 ease-out will-change-transform [touch-action:pan-y]',
-                    pos > 2 && 'pointer-events-none opacity-0',
-                  )}
-                  style={{
-                    transform: REST[pos] ?? REST_HIDDEN,
-                    zIndex: reviews.length - pos,
-                  }}
-                >
-                  <Card review={reviews[cardIndex]} />
-                </div>
-              ))}
+              <span className="text-accent-yellow">{pad2(order[0] + 1)}</span>
+              {' / '}
+              {pad2(reviews.length)}
+            </p>
+            <div className="flex gap-2">
+              <StackButton label={t.reviews.prev} onClick={prev}>
+                <CaretLeftIcon aria-hidden weight="bold" className="size-5" />
+              </StackButton>
+              <StackButton label={t.reviews.next} onClick={() => fly(1)}>
+                <CaretRightIcon aria-hidden weight="bold" className="size-5" />
+              </StackButton>
             </div>
-          </m.div>
+          </div>
+        </div>
 
-          <m.div
-            {...reveal(0.16)}
-            className="lg:col-start-1 lg:row-start-2 lg:self-end"
-          >
-            <p className="font-display text-2xl font-black text-text-main uppercase sm:text-3xl">
-              Були в нас?
-            </p>
-            <p className="mt-2 text-sm text-text-muted sm:text-base">
-              Залиште відгук у Google — оберіть свою студію.
-            </p>
-            <div className="mt-5 flex flex-col gap-3 sm:flex-row sm:flex-wrap">
-              {locations.map((loc, i) => (
+        <div
+          data-reveal
+          style={revealDelay(160)}
+          className="lg:col-start-1 lg:row-start-2 lg:self-end"
+        >
+          {/* Після відгуків — м'який перехід до візиту: одне речення
+              й дві студії з міткою на карті, без окремого заголовка */}
+          <p className="border-t border-border-subtle pt-6 text-base leading-relaxed text-text-muted">
+            <span className="font-semibold text-text-main">
+              {t.reviews.visitTitle}
+            </span>{' '}
+            {t.reviews.visitText}
+          </p>
+          <ul className="mt-4 grid gap-2 sm:grid-cols-2">
+            {locations.map((loc) => (
+              <li key={loc.id}>
                 <a
-                  key={loc.id}
-                  href={loc.reviewUrl}
+                  href={loc.routeUrl}
+                  aria-label={`${t.common.route}: ${t.locations[loc.id].street}`}
                   target="_blank"
                   rel="noopener noreferrer"
-                  className={cx(
-                    'clip-cut-sm inline-flex h-12 items-center justify-center px-6 font-display text-base font-bold whitespace-nowrap uppercase transition-colors duration-200',
-                    i === 0
-                      ? 'bg-accent-yellow text-bg-main hover:bg-accent-hot'
-                      : 'border border-border-strong text-text-main hover:border-accent-yellow hover:text-accent-yellow',
-                  )}
+                  className="group clip-cut-sm flex bg-border-strong p-px transition-colors duration-200 hover:bg-accent-yellow"
                 >
-                  {street(loc.address)}
+                  <span className="clip-cut-sm flex h-14 w-full items-center gap-3 bg-bg-main px-4 transition-colors duration-200 group-hover:bg-bg-card">
+                    <MapPinIcon
+                      aria-hidden
+                      weight="fill"
+                      className="size-5 shrink-0 text-accent-yellow"
+                    />
+                    <span className="flex flex-col">
+                      <span className="text-sm font-semibold text-text-main transition-colors group-hover:text-accent-yellow">
+                        {t.locations[loc.id].street}
+                      </span>
+                      <span className="font-ui text-[0.6rem] text-text-dim">
+                        {t.city} · {t.common.route}
+                      </span>
+                    </span>
+                  </span>
                 </a>
-              ))}
-            </div>
-          </m.div>
+              </li>
+            ))}
+          </ul>
         </div>
-      </section>
-    </LazyMotion>
+      </div>
+    </section>
   );
 }
 
