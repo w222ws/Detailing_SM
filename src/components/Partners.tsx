@@ -34,7 +34,7 @@ const SHAPE: Record<
   hex: {
     size: 'w-[5.25rem] aspect-[100/115.47] sm:w-28',
     clip: 'clip-hex',
-    logo: 'w-[64%]',
+    logo: 'w-[84%]',
   },
   pill: {
     size: 'h-11 w-[7.5rem] sm:h-14 sm:w-40',
