@@ -3,6 +3,7 @@ import { createRoot, hydrateRoot } from 'react-dom/client';
 import './index.css';
 import App from './App';
 import { parsePath, routeFromDataset } from './lib/routes';
+import { initAnalytics } from './lib/analytics';
 
 const root = document.getElementById('root')!;
 const prerendered = routeFromDataset(root.dataset);
@@ -25,3 +26,5 @@ if (prerendered) {
     </StrictMode>,
   );
 }
+
+initAnalytics();

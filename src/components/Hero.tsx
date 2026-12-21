@@ -1,9 +1,110 @@
+import { useEffect, useRef, useState } from 'react';
 import { useI18n } from '../i18n';
-import { brand } from '../config/site';
+import { HERO_VIDEO } from '../config/site';
+import { servicePhoto } from '../config/services';
+import { cx } from '../lib/utils';
 import heroPhoto from '../assets/hero-bg.avif';
 
-/* Анімація появи — на CSS (load-in), а не на JS: перший екран
-   проявляється одразу з HTML, не чекаючи завантаження бандла. */
+/* Перший екран головної — фото або відео на весь екран, текст і кнопки
+   запису внизу ліворуч, над затемненням. Кнопки видно одразу.
+
+   Кадр різний для телефона й комп'ютера: на телефоні 4:5
+   (hero-bg.avif / HERO_VIDEO.mobile), на комп'ютері горизонтальний
+   (hero-bg-wide.avif / HERO_VIDEO.desktop). Фото — перші кадри
+   роликів, тож відео проявляється без стрибка картинки.
+
+   Відео підтягуємо лише після завантаження сторінки: спершу фото
+   (воно ж — головна картинка екрана для Google, LCP), потім ролик
+   плавно проявляється поверх. Не вантажимо його в режимі економії
+   трафіку й при вимкнених анімаціях; поза екраном — пауза.
+
+   Анімація тексту — на CSS (load-in): з'являється одразу з HTML. */
+
+const wideFiles = import.meta.glob<string>('../assets/hero-bg-wide.avif', {
+  eager: true,
+  import: 'default',
+});
+const heroWide = Object.values(wideFiles)[0] ?? servicePhoto('ppf');
+
+const DESKTOP_MQ = '(min-width: 64rem)';
+
+function useHeroVideo() {
+  const [src, setSrc] = useState('');
+  const [playing, setPlaying] = useState(false);
+  const videoRef = useRef<HTMLVideoElement>(null);
+
+  useEffect(() => {
+    const pick = () =>
+      window.matchMedia(DESKTOP_MQ).matches
+        ? HERO_VIDEO.desktop
+        : HERO_VIDEO.mobile;
+    if (!pick()) return;
+    const conn = (
+      navigator as Navigator & { connection?: { saveData?: boolean } }
+    ).connection;
+    if (conn?.saveData) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
+    const start = () => setSrc(pick());
+    if (document.readyState === 'complete') {
+      const id = window.setTimeout(start, 300);
+      return () => window.clearTimeout(id);
+    }
+    window.addEventListener('load', start, { once: true });
+    return () => window.removeEventListener('load', start);
+  }, []);
+
+  /* Поза екраном — пауза: не гріємо телефон і не їмо батарею */
+  useEffect(() => {
+    const video = videoRef.current;
+    if (!src || !video) return;
+    const io = new IntersectionObserver(([e]) => {
+      if (e.isIntersecting) void video.play().catch(() => {});
+      else video.pause();
+    });
+    io.observe(video);
+    return () => io.disconnect();
+  }, [src]);
+
+  return { src, playing, setPlaying, videoRef };
+}
+
+function HeroMedia({ alt }: { alt: string }) {
+  const { src, playing, setPlaying, videoRef } = useHeroVideo();
+
+  return (
+    <>
+      <picture>
+        {heroWide && <source media={DESKTOP_MQ} srcSet={heroWide} />}
+        <img
+          src={heroPhoto}
+          alt={alt}
+          width={576}
+          height={720}
+          fetchPriority="high"
+          className="absolute inset-0 size-full object-cover"
+        />
+      </picture>
+      {src && (
+        <video
+          ref={videoRef}
+          src={src}
+          autoPlay
+          muted
+          loop
+          playsInline
+          preload="auto"
+          aria-hidden
+          onPlaying={() => setPlaying(true)}
+          className={cx(
+            'absolute inset-0 size-full object-cover transition-opacity duration-700',
+            playing ? 'opacity-100' : 'opacity-0',
+          )}
+        />
+      )}
+    </>
+  );
+}
 
 function Hero() {
   const { t } = useI18n();
@@ -11,78 +112,70 @@ function Hero() {
   return (
     <section
       id="hero"
-      className="relative flex min-h-[88vh] w-full items-center overflow-hidden pt-24 pb-16 lg:min-h-[92vh] lg:pt-32 lg:pb-24"
+      className="relative isolate flex min-h-[100svh] w-full flex-col justify-end overflow-hidden pt-28 pb-10 lg:pb-20"
     >
-      <div aria-hidden className="pointer-events-none absolute inset-0 z-0">
-        <div className="bg-grain absolute inset-0" />
-        <div className="bg-honeycomb absolute inset-0" />
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_80%_70%_at_30%_50%,rgb(7_7_10/0.85),transparent_70%)]" />
-        <div className="absolute inset-x-0 bottom-0 h-48 bg-linear-to-t from-bg-main via-bg-main/70 to-transparent" />
+      {/* без анімації появи: це головна картинка екрана (LCP).
+          Телефон: кадр 4:5 зверху, що зникає в чорне, текст — під ним
+          (горизонтальне відео на весь вузький екран — надто близько).
+          Комп'ютер: на весь екран. */}
+      <div className="absolute inset-x-0 top-0 -z-10 aspect-[4/5] lg:inset-0 lg:aspect-auto">
+        <HeroMedia alt={t.hero.photoAlt} />
+        {/* зверху — під шапку; знизу — під текст; на десктопі ще й зліва */}
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-linear-to-b from-bg-main/70 via-transparent via-25% to-transparent"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 bg-linear-to-t from-bg-main via-bg-main/60 via-25% to-transparent to-60% lg:from-5% lg:via-bg-main/40 lg:via-30% lg:to-60%"
+        />
+        <div
+          aria-hidden
+          className="absolute inset-0 hidden bg-linear-to-r from-bg-main/90 via-bg-main/50 via-40% to-transparent to-75% lg:block"
+        />
       </div>
 
-      <div className="container-site relative z-10 w-full">
-        <div className="flex flex-col gap-10 lg:grid lg:grid-cols-12 lg:items-center lg:gap-12">
-          <div className="contents text-center lg:col-span-7 lg:block">
-            <h1 className="order-1 font-display text-[3.1rem] leading-[0.95] text-text-main uppercase sm:text-7xl md:text-8xl lg:text-[6rem]">
-              {t.hero.headline.map((line, i) => (
-                <span key={i} className="block overflow-hidden pb-[0.08em]">
-                  <span
-                    style={{ animationDelay: `${0.05 + i * 0.14}s` }}
-                    className={`load-in block [--in-y:110%] ${line.accent ? 'text-accent-yellow' : ''}`}
-                  >
-                    {line.text}
-                  </span>
+      <div className="container-site w-full">
+        <div className="max-w-3xl">
+          <h1 className="font-display text-[3.4rem] leading-[0.92] text-text-main uppercase sm:text-7xl md:text-8xl lg:text-[6.5rem]">
+            {t.hero.headline.map((line, i) => (
+              <span key={i} className="block overflow-hidden pb-[0.06em]">
+                <span
+                  style={{ animationDelay: `${0.1 + i * 0.14}s` }}
+                  className={cx(
+                    'load-in block [--in-y:110%]',
+                    line.accent && 'text-accent-yellow',
+                  )}
+                >
+                  {line.text}
                 </span>
-              ))}
-            </h1>
+              </span>
+            ))}
+          </h1>
 
-            <div className="order-3 mt-6 flex flex-col items-center gap-6 lg:mt-8">
-              <p
-                style={{ animationDelay: '0.45s' }}
-                className="load-in mx-auto max-w-md text-base text-text-muted sm:text-lg"
-              >
-                {t.hero.description}
-              </p>
-              <div
-                style={{ animationDelay: '0.6s' }}
-                className="load-in flex flex-wrap items-center justify-center gap-3 sm:gap-4"
-              >
-                <a href="#contacts" className="btn-primary shine">
-                  {t.hero.primaryCta}
-                </a>
-                <a href="#works" className="btn-ghost">
-                  {t.hero.secondaryCta}
-                </a>
-              </div>
-            </div>
-          </div>
+          <p
+            style={{ animationDelay: '0.4s' }}
+            className="load-in mt-4 max-w-md text-base leading-relaxed text-text-main/85 sm:text-lg lg:mt-6"
+          >
+            {t.hero.description}
+          </p>
 
-          <div className="relative order-2 mx-auto w-full max-w-[19rem] lg:col-span-5 lg:mx-0 lg:ml-auto lg:max-w-sm">
-            <span
-              aria-hidden
-              className="section-index pointer-events-none absolute -top-8 right-4 z-0 select-none"
+          <div
+            style={{ animationDelay: '0.55s' }}
+            className="load-in mt-6 flex gap-3 sm:gap-4 lg:mt-8"
+          >
+            <a
+              href="#contacts"
+              className="btn-primary shine flex-1 px-4 text-base sm:flex-none sm:px-[1.9rem] sm:text-[1.15rem]"
             >
-              {brand.short}
-            </span>
-            <div
-              style={{ animationDelay: '0.1s' }}
-              className="load-in relative z-10 [--in-scale:0.94] [--in-y:20px]"
+              {t.hero.primaryCta}
+            </a>
+            <a
+              href="#works"
+              className="btn-ghost flex-1 bg-bg-main/40 px-4 text-base backdrop-blur-sm sm:flex-none sm:px-[1.9rem] sm:text-[1.15rem]"
             >
-              <div className="shine clip-cut relative aspect-[4/5] w-full overflow-hidden border border-border-subtle bg-carbon">
-                <img
-                  src={heroPhoto}
-                  alt={t.hero.photoAlt}
-                  width={960}
-                  height={1280}
-                  fetchPriority="high"
-                  className="absolute inset-0 size-full object-cover"
-                />
-                <div
-                  aria-hidden
-                  className="pointer-events-none absolute inset-0 border border-accent-yellow/20"
-                />
-              </div>
-            </div>
+              {t.hero.secondaryCta}
+            </a>
           </div>
         </div>
       </div>

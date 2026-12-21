@@ -17,6 +17,7 @@ import { locations } from '../config/locations';
 import {
   formatPrice,
   serviceById,
+  servicePhoto,
   services,
   type ServiceId,
 } from '../config/services';
@@ -169,6 +170,7 @@ function serviceSchema(lang: Lang, id: ServiceId) {
         serviceType: name,
         description: page.lead,
         url: self,
+        ...(servicePhoto(id) && { image: url(servicePhoto(id)!) }),
         inLanguage: HREFLANG[lang],
         provider: { '@id': orgId },
         areaServed: { '@type': 'City', name: t.city },

@@ -2,6 +2,22 @@
 
 export const SITE_URL = 'https://sm-detailing.com.ua';
 
+/** Аналітика. Порожній рядок — сервіс вимкнено.
+ *  ga4: «G-XXXXXXXXXX» (GA4 → Адміністратор → Потоки даних)
+ *  clarity: ID проєкту (clarity.microsoft.com → Settings → Overview) */
+export const ANALYTICS = { ga4: '', clarity: '' } as const;
+
+/** Відео на першому екрані головної (MP4). Порожньо — лише фото.
+ *  Файли — у public/video/, тут шлях від кореня сайту.
+ *  mobile — 4:5 (телефон, вирізано з горизонтального), desktop — 16:9.
+ *  Фото до старту відео: src/assets/hero-bg.avif (4:5) і
+ *  src/assets/hero-bg-wide.avif (горизонтальне) — перші кадри роликів.
+ *  Як зняти й стиснути — README, «Відео на головній». */
+export const HERO_VIDEO = {
+  mobile: '/video/hero-mobile.mp4',
+  desktop: '/video/hero-desktop.mp4',
+} as const;
+
 export const brand = {
   name: 'Detailing SM',
   short: 'SM',

@@ -411,9 +411,15 @@
 }
 
 /* контурний текст (друга лінія марі-стрічки) */
+/* контурні літери (друга смуга марі-стрічки): жовтий контур, на
+   великому екрані — трохи товстіший */
 @utility text-stroke-neon {
-  -webkit-text-stroke: 1px var(--color-border-strong);
+  -webkit-text-stroke: 1.5px color-mix(in srgb, var(--color-accent) 70%, transparent);
   color: transparent;
+
+  @media (min-width: 64rem) {
+    -webkit-text-stroke-width: 2px;
+  }
 }
 
 /* величезний контурний номер на фоні (Hero, «Процес») */

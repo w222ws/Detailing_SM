@@ -11,9 +11,10 @@ import { cx } from '../lib/utils';
    (rAF сам зупиняється, коли розгін згас), а поза екраном анімація
    на паузі (data-paused) і скрол ігнорується. */
 
+/* Телефон: ~42px — щоб стрічку було видно й можна прочитати на ходу */
 const WORD =
-  'text-2xl font-black uppercase sm:text-4xl md:text-6xl lg:text-8xl';
-const GAP = 'gap-6 pr-6 sm:gap-10 sm:pr-10 lg:gap-16 lg:pr-16';
+  'text-[2.6rem] leading-none font-black uppercase sm:text-5xl md:text-6xl lg:text-8xl';
+const GAP = 'gap-7 pr-7 sm:gap-10 sm:pr-10 lg:gap-16 lg:pr-16';
 
 function Line({
   items,
@@ -122,13 +123,13 @@ function Marquee() {
   return (
     <section
       ref={sectionRef}
-      className="relative z-20 w-full overflow-hidden bg-bg-main bg-grain py-6 font-display tracking-tighter whitespace-nowrap select-none sm:py-8 lg:py-12"
+      className="relative z-20 w-full overflow-hidden bg-bg-main bg-grain py-8 font-display tracking-tight whitespace-nowrap select-none sm:py-10 lg:py-12 lg:tracking-tighter"
     >
       <div ref={skewRef} className="will-change-transform">
         <div className="-skew-y-1 lg:-skew-y-2">
-          <Line items={t.marquee.lineOne} className="text-border-strong" />
+          <Line items={t.marquee.lineOne} className="text-text-dim" />
         </div>
-        <div className="relative -mt-1.5 skew-y-1 sm:-mt-2.5 md:-mt-4 lg:-mt-6 lg:skew-y-2">
+        <div className="relative mt-2 skew-y-1 sm:mt-3 lg:mt-4 lg:skew-y-2">
           <Line
             items={t.marquee.lineTwo}
             reverse

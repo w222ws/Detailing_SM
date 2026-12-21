@@ -5,7 +5,7 @@ import { brand, messengers, NAV_SECTIONS, phone } from '../config/site';
 import { locations } from '../config/locations';
 import { pathFor } from '../lib/routes';
 import { useRoute } from '../lib/route-context';
-import { cx } from '../lib/utils';
+import { cx, pad2 } from '../lib/utils';
 import LangSwitch from './ui/LangSwitch';
 import MessengerIcon from './ui/MessengerIcon';
 import logoImg from '../assets/logo.avif';
@@ -107,16 +107,6 @@ function Header() {
       />
 
       <header className="fixed inset-x-0 top-0 z-40 px-3 pt-3 lg:px-6 lg:pt-4">
-        {/* Затемнення сторінки під відкритим меню; тап по ньому — закрити */}
-        <div
-          aria-hidden
-          onClick={closeAll}
-          className={cx(
-            'fixed inset-0 -z-10 bg-black/60 transition-opacity duration-300 lg:hidden',
-            isMenuOpen ? 'opacity-100' : 'pointer-events-none opacity-0',
-          )}
-        />
-
         <div className="relative z-10 mx-auto flex h-16 max-w-6xl items-center justify-between gap-3 pr-3 pl-4 lg:h-24 lg:pr-3 lg:pl-5">
           {/* Тло панелі: «скло» зі зрізаним кутом — той самий силуэт, що в
               кнопок і карток. З'являється при скролі або відкритому меню. */}
@@ -264,114 +254,115 @@ function Header() {
           </div>
         </div>
 
-        {/* Мобільне меню: скляна картка зі зрізаним кутом, що випадає з-під
-            панелі. Розділи → телефон і месенджери → студії → години й мова.
+        {/* Мобільне меню на весь екран, під панеллю шапки.
+            Розділи великими літерами → унизу запис: телефон, месенджери,
+            студії, години й мова.
             inert — закрите меню недосяжне ні для Tab, ні для скрінрідера. */}
         <div
           id="mobile-menu"
           inert={!isMenuOpen}
           className={cx(
-            'mx-auto mt-2 grid max-w-6xl transition-[grid-template-rows,opacity] duration-300 ease-out lg:hidden',
-            isMenuOpen
-              ? 'grid-rows-[1fr] opacity-100'
-              : 'pointer-events-none grid-rows-[0fr] opacity-0',
+            'no-scrollbar fixed inset-0 -z-10 flex flex-col overflow-y-auto overscroll-contain bg-bg-main px-5 pt-24 pb-[max(1.25rem,env(safe-area-inset-bottom))] transition-[opacity,visibility] duration-300 ease-out lg:hidden',
+            isMenuOpen ? 'visible opacity-100' : 'invisible opacity-0',
           )}
         >
-          <div className="min-h-0 overflow-hidden">
-            <div className="clip-cut no-scrollbar max-h-[calc(100dvh-6.5rem)] overflow-y-auto overscroll-contain border border-border-subtle bg-bg-card/95 shadow-card backdrop-blur-md">
-              <nav aria-label={t.header.mobileNav} className="px-4 pt-3">
-                <ul>
-                  {NAV_SECTIONS.map((id, i) => (
-                    <li key={id}>
-                      <a
-                        href={sectionHref(id)}
-                        onClick={closeAll}
-                        style={{
-                          transitionDelay: isMenuOpen
-                            ? `${60 + i * 40}ms`
-                            : '0ms',
-                        }}
-                        className={cx(
-                          'block py-2.5 font-display text-[1.65rem] leading-none font-black text-text-main uppercase transition-[opacity,translate,color] duration-300 active:text-accent-yellow',
-                          isMenuOpen
-                            ? 'translate-y-0 opacity-100'
-                            : 'translate-y-2 opacity-0',
-                        )}
-                      >
-                        {t.nav[id]}
-                      </a>
-                    </li>
-                  ))}
-                </ul>
-              </nav>
+          <nav aria-label={t.header.mobileNav}>
+            <ul className="border-t border-border-subtle">
+              {NAV_SECTIONS.map((id, i) => (
+                <li key={id} className="border-b border-border-subtle">
+                  <a
+                    href={sectionHref(id)}
+                    onClick={closeAll}
+                    style={{
+                      transitionDelay: isMenuOpen ? `${40 + i * 45}ms` : '0ms',
+                    }}
+                    className={cx(
+                      'flex items-baseline gap-4 py-3.5 font-display text-[2.6rem] leading-none text-text-main uppercase transition-[opacity,translate,color] duration-400 ease-out active:text-accent-yellow',
+                      isMenuOpen
+                        ? 'translate-y-0 opacity-100'
+                        : 'translate-y-3 opacity-0',
+                    )}
+                  >
+                    <span className="w-6 font-mono text-xs font-bold text-accent-yellow">
+                      {pad2(i + 1)}
+                    </span>
+                    {t.nav[id]}
+                  </a>
+                </li>
+              ))}
+            </ul>
+          </nav>
 
-              {/* Запис: номер — невелика жовта кнопка, месенджери — лише
-                  іконки (назви підказують aria-label і title) */}
-              <div className="space-y-2 px-4 pt-3 pb-4">
+          {/* Запис — притиснутий до низу екрана */}
+          <div
+            style={{ transitionDelay: isMenuOpen ? '220ms' : '0ms' }}
+            className={cx(
+              'mt-auto pt-8 transition-opacity duration-400',
+              isMenuOpen ? 'opacity-100' : 'opacity-0',
+            )}
+          >
+            <a
+              href={phone.href}
+              onClick={closeAll}
+              aria-label={t.header.call(phone.display)}
+              className="btn-primary relative h-13 w-full overflow-hidden py-0 text-lg tabular-nums"
+            >
+              <span aria-hidden className={SWEEP} />
+              <span className="relative">{phone.display}</span>
+            </a>
+            <div className="mt-2 grid grid-cols-3 gap-2">
+              {messengers.map(({ id, name, href }) => (
                 <a
-                  href={phone.href}
+                  key={id}
+                  href={href}
+                  target="_blank"
+                  rel="noopener noreferrer"
                   onClick={closeAll}
-                  aria-label={t.header.call(phone.display)}
-                  className="btn-primary relative h-12 w-full overflow-hidden py-0 text-sm tabular-nums"
+                  aria-label={t.messengers[id]}
+                  className="flex h-13 items-center justify-center gap-2 border border-border-strong font-ui text-[0.65rem] text-text-main transition-[background-color,border-color] duration-200 active:bg-accent-yellow/10"
                 >
-                  <span aria-hidden className={SWEEP} />
-                  <PhoneCallIcon
-                    aria-hidden
-                    weight="fill"
-                    className="relative size-4"
+                  <MessengerIcon
+                    id={id}
+                    size={18}
+                    weight="regular"
+                    className="text-accent-yellow"
                   />
-                  <span className="relative">{phone.display}</span>
+                  {name}
                 </a>
-                <div className="grid grid-cols-3 gap-2">
-                  {messengers.map(({ id, href }) => (
-                    <a
-                      key={id}
-                      href={href}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={closeAll}
-                      aria-label={t.messengers[id]}
-                      title={t.messengers[id]}
-                      className="grid h-12 place-items-center border border-border-strong text-accent-yellow transition-[background-color,border-color,scale] duration-200 hover:border-accent-yellow active:scale-95 active:bg-accent-yellow/10"
-                    >
-                      <MessengerIcon id={id} size={22} weight="regular" />
-                    </a>
-                  ))}
-                </div>
-              </div>
+              ))}
+            </div>
 
-              <ul className="border-t border-border-subtle px-4 py-1.5">
-                {locations.map((loc) => (
-                  <li key={loc.id}>
-                    <a
-                      href={loc.mapUrl}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                      onClick={closeAll}
-                      className="flex min-h-11 items-center gap-2.5 text-sm text-text-main transition-colors active:text-accent-yellow"
-                    >
-                      <MapPinIcon
-                        aria-hidden
-                        weight="fill"
-                        className="size-4 shrink-0 text-accent-yellow"
-                      />
-                      {t.locations[loc.id].street}
-                    </a>
-                  </li>
-                ))}
-              </ul>
+            <ul className="mt-4 border-t border-border-subtle pt-2">
+              {locations.map((loc) => (
+                <li key={loc.id}>
+                  <a
+                    href={loc.mapUrl}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    onClick={closeAll}
+                    className="flex min-h-11 items-center gap-2.5 text-sm text-text-main transition-colors active:text-accent-yellow"
+                  >
+                    <MapPinIcon
+                      aria-hidden
+                      weight="fill"
+                      className="size-4 shrink-0 text-accent-yellow"
+                    />
+                    {t.locations[loc.id].street}
+                  </a>
+                </li>
+              ))}
+            </ul>
 
-              <div className="flex items-center justify-between gap-3 border-t border-border-subtle px-4 py-3">
-                <p className="flex items-center gap-2 text-xs text-text-muted">
-                  <ClockIcon
-                    aria-hidden
-                    weight="bold"
-                    className="size-4 text-accent-yellow"
-                  />
-                  {t.workHours}
-                </p>
-                <LangSwitch />
-              </div>
+            <div className="mt-2 flex items-center justify-between gap-3 border-t border-border-subtle pt-3">
+              <p className="flex items-center gap-2 text-xs text-text-muted">
+                <ClockIcon
+                  aria-hidden
+                  weight="bold"
+                  className="size-4 text-accent-yellow"
+                />
+                {t.workHours}
+              </p>
+              <LangSwitch />
             </div>
           </div>
         </div>
