@@ -8,7 +8,7 @@ import type { Route } from './lib/routes';
 import { renderHead } from './seo/head';
 
 export { STATIC_PAGES } from './lib/routes';
-export { renderSitemap } from './seo/head';
+export { renderSitemap, ogCards } from './seo/head';
 
 export function render(route: Route) {
   return {

@@ -3,8 +3,9 @@ import { useI18n } from '../i18n';
 import { cx } from '../lib/utils';
 
 /* Два рядки, що їдуть назустріч. Базовий рух — CSS-анімація transform
-   (.marquee-track у index.css), тобто на відеокарті. Скрол розганяє
-   стрічку й розвертає її за напрямком прокрутки, рядки трохи нахиляються.
+   (.marquee-track у index.css), тобто на відеокарті. Скрол у будь-який
+   бік лише розганяє стрічку, рядки трохи нахиляються. Напрямок НЕ
+   міняємо: розворот (від'ємний playbackRate) давав ривки на телефоні.
 
    Чому не лагає: анімуються лише ДВА елементи (рядки цілком, не кожне
    слово); JS працює тільки поки стрічка розганяється після скролу
@@ -74,16 +75,16 @@ function useScrollDrive() {
       .filter((a) => a instanceof CSSAnimation);
 
     let boost = 0;
-    let dir = 1;
     let lastY = window.scrollY;
     let lastT = performance.now();
     let raf = 0;
 
     const apply = () => {
-      const rate = dir * (1 + boost);
-      for (const a of anims) a.playbackRate = rate;
+      // updatePlaybackRate — без ривка: швидкість міняється синхронно
+      // з відеокартою, а не «перескоком» позиції
+      for (const a of anims) a.updatePlaybackRate(1 + boost);
       if (skewRef.current)
-        skewRef.current.style.transform = `skewX(${(-dir * Math.min(boost, 4) * 2.5).toFixed(2)}deg)`;
+        skewRef.current.style.transform = `skewX(${(-Math.min(boost, 4) * 2.5).toFixed(2)}deg)`;
     };
 
     const tick = () => {
@@ -100,7 +101,6 @@ function useScrollDrive() {
       lastY = window.scrollY;
       lastT = now;
       if (!visible || dy === 0) return;
-      dir = dy > 0 ? 1 : -1;
       boost = Math.min(4, Math.max(boost, (Math.abs(dy) / dt) * 2.2));
       if (!raf) raf = requestAnimationFrame(tick);
     };

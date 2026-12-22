@@ -39,6 +39,29 @@
   [headers.values]
     Cache-Control = "public, max-age=86400"
 
+# Шрифти (public/fonts) — змінюються вкрай рідко, кешуємо на рік
+[[headers]]
+  for = "/fonts/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
+
+# Картинки-прев'ю для месенджерів і соцмереж (npm run og)
+[[headers]]
+  for = "/og/*"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/favicon.ico"
+  [headers.values]
+    Cache-Control = "public, max-age=86400"
+
+[[headers]]
+  for = "/site.webmanifest"
+  [headers.values]
+    Content-Type = "application/manifest+json; charset=utf-8"
+    Cache-Control = "public, max-age=86400"
+
 # Відео першого екрана (public/video) — тиждень у кеші браузера
 [[headers]]
   for = "/video/*"

@@ -378,7 +378,7 @@ function ReviewPage() {
                 >
                   <span className="min-w-0">
                     <span className="block font-mono text-[0.55rem] font-bold tracking-widest text-text-dim uppercase">
-                      {t.cityPrefix} {t.city}
+                      {t.reviewPage.google}
                     </span>
                     <span className="mt-0.5 block text-[0.95rem] leading-snug text-text-main">
                       {t.locations[loc.id].street}

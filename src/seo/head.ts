@@ -21,10 +21,17 @@ import {
   services,
   type ServiceId,
 } from '../config/services';
+import { compare, gallery } from '../config/works';
 
 const HREFLANG: Record<Lang, string> = { uk: 'uk-UA', ru: 'ru-UA' };
 const OG_LOCALE: Record<Lang, string> = { uk: 'uk_UA', ru: 'ru_UA' };
-const OG_IMAGE = `${SITE_URL}/og.jpg`;
+/** Ключ картинки-прев'ю: головна — home, послуга — її id.
+ *  Файли public/og/<ключ>-<мова>.jpg генерує `npm run og`. */
+const ogKey = (route: Route) =>
+  route.page === 'service' ? route.service : 'home';
+const ogImage = (route: Route) =>
+  url(`/og/${ogKey(route)}-${route.lang}.jpg`);
+const homeImage = (lang: Lang) => ogImage({ lang, page: 'home' });
 
 const url = (path: string) => `${SITE_URL}${path}`;
 
@@ -61,7 +68,7 @@ function schema(lang: Lang) {
         ].filter((n, i, all) => n !== t.meta.siteName && all.indexOf(n) === i),
         url: url('/'),
         logo: url('/logo.png'),
-        image: OG_IMAGE,
+        image: homeImage(lang),
         telephone: phone.e164,
         sameAs: messengers.map((m) => m.href),
       },
@@ -80,7 +87,7 @@ function schema(lang: Lang) {
         description: t.schema.description,
         url: `${home}#contacts`,
         hasMap: loc.mapUrl,
-        image: OG_IMAGE,
+        image: homeImage(lang),
         telephone: phone.e164,
         priceRange: '₴₴₴',
         currenciesAccepted: 'UAH, USD',
@@ -280,37 +287,91 @@ export function renderHead(route: Route): string {
     meta('property', 'og:url', canonical),
     meta('property', 'og:title', m.ogTitle),
     meta('property', 'og:description', m.ogDescription),
-    meta('property', 'og:image', OG_IMAGE),
+    meta('property', 'og:image', ogImage(route)),
+    meta('property', 'og:image:type', 'image/jpeg'),
     meta('property', 'og:image:width', '1200'),
     meta('property', 'og:image:height', '630'),
     meta('property', 'og:image:alt', m.ogImageAlt),
     meta('name', 'twitter:card', 'summary_large_image'),
     meta('name', 'twitter:title', m.ogTitle),
     meta('name', 'twitter:description', m.ogDescription),
-    meta('name', 'twitter:image', OG_IMAGE),
+    meta('name', 'twitter:image', ogImage(route)),
     meta('name', 'geo.region', 'UA-12'),
     meta('name', 'geo.placename', t.city),
     jsonLd(m.schema),
   ].join('\n    ');
 }
 
-/** Лише індексовані сторінки (головні й послуги) — з hreflang на кожну мову. */
+/** Фото, що є на сторінці, — для Google Картинок (image-sitemap) */
+function pageImages(route: Route): string[] {
+  if (route.page === 'service') {
+    const photo = servicePhoto(route.service);
+    return photo ? [photo] : [];
+  }
+  return [...(compare ? [compare.after, compare.before] : []), ...gallery];
+}
+
+/** Лише індексовані сторінки (головні й послуги) — з hreflang на кожну мову
+ *  і фото сторінки. */
 export function renderSitemap(lastmod: string): string {
   const entries = INDEXED_ROUTES.map((route) => {
     const alternates = LANGS.map(
       (l) =>
         `    <xhtml:link rel="alternate" hreflang="${HREFLANG[l]}" href="${url(routePath(route, l))}"/>`,
     ).join('\n');
+    const images = pageImages(route)
+      .map((src) => `\n    <image:image><image:loc>${url(src)}</image:loc></image:image>`)
+      .join('');
     return `  <url>
     <loc>${url(routePath(route))}</loc>
     <lastmod>${lastmod}</lastmod>
-${alternates}
+${alternates}${images}
   </url>`;
   }).join('\n');
 
   return `<?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml" xmlns:image="http://www.google.com/schemas/sitemap-image/1.1">
 ${entries}
 </urlset>
 `;
+}
+
+/** Дані для картинок-прев'ю (scripts/og.mjs): тексти беремо з тих самих
+ *  словників, що й сайт, — після зміни ціни чи назви досить
+ *  `npm run build && npm run og`. */
+export function ogCards() {
+  return INDEXED_ROUTES.map((route) => {
+    const t = dictionaries[route.lang];
+    const base = {
+      file: `${ogKey(route)}-${route.lang}`,
+      photo: ogKey(route),
+      phone: phone.display,
+      site: SITE_URL.replace(/^https?:\/\//, ''),
+    };
+    if (route.page !== 'service')
+      return {
+        ...base,
+        eyebrow: `${t.city} · ${t.workHours}`,
+        title: t.hero.headline,
+        price: null,
+        // лише перелік послуг: години вже є в eyebrow
+        sub: t.hero.description.split('. ')[0] + '.',
+      };
+    const item = t.services.items[route.service];
+    const words = item.title.split(' ');
+    const price = formatPrice(serviceById(route.service));
+    return {
+      ...base,
+      eyebrow: `${t.city} · ${t.workHours}`,
+      title:
+        words.length > 1
+          ? [
+              { text: words.slice(0, -1).join(' '), accent: false },
+              { text: words.at(-1)!, accent: true },
+            ]
+          : [{ text: item.title, accent: false }],
+      price: price ? `${t.services.from} ${price}` : t.services.individual,
+      sub: item.summary,
+    };
+  });
 }

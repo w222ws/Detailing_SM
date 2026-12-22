@@ -16,7 +16,7 @@ const DIST = path.resolve('dist');
 const SSR_DIR = path.resolve('.ssr');
 
 const template = await fs.readFile(path.join(DIST, 'index.html'), 'utf8');
-const { render, renderSitemap, STATIC_PAGES } = await import(
+const { render, renderSitemap, ogCards, STATIC_PAGES } = await import(
   pathToFileURL(path.join(SSR_DIR, 'entry-server.js')).href
 );
 
@@ -45,5 +45,12 @@ for (const { route, file } of STATIC_PAGES) {
 const today = new Date().toISOString().slice(0, 10);
 await fs.writeFile(path.join(DIST, 'sitemap.xml'), renderSitemap(today));
 console.log('[prerender] sitemap.xml');
+
+// дані для картинок-прев'ю: їх малює `npm run og` (scripts/og.mjs)
+await fs.mkdir('node_modules/.cache', { recursive: true });
+await fs.writeFile(
+  'node_modules/.cache/og-cards.json',
+  JSON.stringify(ogCards(), null, 2),
+);
 
 await fs.rm(SSR_DIR, { recursive: true, force: true });
