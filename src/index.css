@@ -648,12 +648,12 @@
        тому цикл коротший. Поза екраном — пауза (data-paused) --- */
 .marquee-track {
   will-change: transform;
-  animation: marquee 4.5s linear infinite;
+  animation: marquee 9s linear infinite;
 }
 
 .marquee-track-reverse {
   will-change: transform;
-  animation: marqueeReverse 3.4s linear infinite;
+  animation: marqueeReverse 7s linear infinite;
 }
 
 @media (min-width: 640px) {
